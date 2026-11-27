@@ -1,7 +1,5 @@
 import { useMemo } from 'react'
 
-const PAGE_SIZE = 15
-
 export function Bookmark({ active }) {
   return (
     <svg aria-hidden="true" width="18" height="22" viewBox="0 0 18 22" fill={active ? 'currentColor' : 'none'}>
@@ -14,12 +12,32 @@ function searchable(text) {
   return text.toLocaleLowerCase('ru').replaceAll('ё', 'е')
 }
 
+function initials(title) {
+  const words = title.match(/\p{L}+/gu) ?? []
+  return (words.length > 1 ? words.slice(0, 3).map((word) => word[0]).join('') : words[0]?.slice(0, 2))
+    ?.toLocaleUpperCase('ru') || '✦'
+}
+
+function CoverArt({ title }) {
+  const glyphs = initials(title)
+  return (
+    <div className="cover-art" aria-hidden="true">
+      <div className="cover-art__type">
+        {Array.from({ length: 7 }, (_, index) => (
+          <div className="cover-art__line" key={index}>{glyphs} {glyphs} {glyphs} {glyphs}</div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export default function Library({ poems, favorites, toggleFavorite, filters, setFilters, navigate }) {
-  const { query, category, order, savedOnly, limit } = filters
+  const { query, category, order, savedOnly } = filters
   const categories = useMemo(
     () => [...new Set(poems.map((poem) => poem.category))].sort((a, b) => a.localeCompare(b, 'ru')),
     [poems],
   )
+  const numbers = useMemo(() => new Map(poems.map(({ id }, index) => [id, index + 1])), [poems])
   const visible = useMemo(() => {
     const terms = searchable(query.trim()).split(/\s+/)
     const matches = poems.filter((poem) => {
@@ -31,7 +49,7 @@ export default function Library({ poems, favorites, toggleFavorite, filters, set
   }, [poems, category, query, order, savedOnly, favorites])
 
   function change(key, value) {
-    setFilters({ ...filters, [key]: value, limit: PAGE_SIZE })
+    setFilters({ ...filters, [key]: value })
   }
 
   function randomPoem() {
@@ -42,10 +60,12 @@ export default function Library({ poems, favorites, toggleFavorite, filters, set
   return (
     <main id="content" className="interior library">
       <div className="editorial-heading">
-        <p className="eyebrow">Собрание стихотворений</p>
-        <h1 tabIndex="-1">Библиотека</h1>
+        <div className="library-masthead">
+          <p className="eyebrow">Собрание стихотворений</p>
+          <h1 tabIndex="-1">Библиотека</h1>
+        </div>
         <div className="editorial-heading__rule">
-          <span>{poems.length} произведений</span>
+          <span>{visible.length === poems.length ? `${poems.length} произведений` : `${visible.length} из ${poems.length} произведений`}</span>
           <button className="text-button" onClick={randomPoem} disabled={!visible.length}>Случайное стихотворение</button>
         </div>
       </div>
@@ -55,7 +75,7 @@ export default function Library({ poems, favorites, toggleFavorite, filters, set
             <circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" strokeWidth="1.4" />
             <path d="m16 16 4.5 4.5" stroke="currentColor" strokeWidth="1.4" />
           </svg>
-          <input aria-label="Поиск по названию или строке" type="search" placeholder="Название или строка" value={query}
+          <input aria-label="Поиск по названию или строке" type="search" placeholder="Поиск" value={query}
             onChange={(event) => change('query', event.target.value)} />
         </label>
         <select aria-label="Тематика" value={category} onChange={(event) => change('category', event.target.value)}>
@@ -72,18 +92,21 @@ export default function Library({ poems, favorites, toggleFavorite, filters, set
       </div>
       <p className="sr-only" role="status">Найдено произведений: {visible.length}</p>
       {visible.length ? (
-        <ul className="poem-list">
-          {visible.slice(0, limit).map((poem) => {
+        <ul className="cover-grid">
+          {visible.map((poem) => {
+            const number = numbers.get(poem.id)
             const path = `#/poem/${poem.id}`
             const saved = favorites.includes(poem.id)
             return (
-              <li key={poem.id}>
-                <a className="poem-row" href={path} onClick={navigate(path)}>
-                  <span className="poem-row__category">{poem.category}</span>
-                  <span className="poem-row__title">{poem.title}</span>
-                  <time dateTime={dateTime(poem)}>{poem.date}</time>
+              <li className="cover" key={poem.id} data-poem={poem.id} data-cover-tone={(number - 1) % 6}
+                data-cover-layout={(number - 1) % 3}>
+                <a className="cover__link" href={path} onClick={navigate(path)} aria-label={poem.title}>
+                  <CoverArt title={poem.title} />
+                  <span className="cover__serial">№ {String(number).padStart(3, '0')}</span>
+                  <h2 className="cover__title">{poem.title}</h2>
+                  <time className="cover__date" dateTime={dateTime(poem)}>{poem.date}</time>
                 </a>
-                <button className="icon-button" aria-pressed={saved} title={saved ? 'Убрать из избранного' : 'В избранное'}
+                <button className="icon-button cover__save" aria-pressed={saved} title={saved ? 'Убрать из избранного' : 'В избранное'}
                   aria-label={`Избранное: ${poem.title}`} onClick={() => toggleFavorite(poem.id)}>
                   <Bookmark active={saved} />
                 </button>
@@ -93,11 +116,6 @@ export default function Library({ poems, favorites, toggleFavorite, filters, set
         </ul>
       ) : (
         <p className="library-empty">{savedOnly && !favorites.length ? 'В избранном пока пусто.' : 'По этим фильтрам ничего не найдено.'}</p>
-      )}
-      {visible.length > limit && (
-        <button className="outline-button library-more" onClick={() => setFilters({ ...filters, limit: limit + PAGE_SIZE })}>
-          Показать ещё
-        </button>
       )}
     </main>
   )

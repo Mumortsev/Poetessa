@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { flushSync } from 'react-dom'
 import gsap from 'gsap'
 import Hero, { Portrait } from './Hero'
 import Signature from './Signature'
 import Library from './Library'
 import Reader from './Reader'
-import { kineticTransition, playIntro } from './motion'
+import { playIntro } from './motion'
+import { captureCover, clearKinetic, kineticTransition } from './kinetic'
 import './fonts.css'
 import './styles.css'
 
@@ -55,7 +57,8 @@ function App() {
   const [intro, setIntro] = useState(() => currentPath() === HOME && !motionQuery.matches)
   const [favorites, setFavorites] = useStoredValue('poetessa-favorites', [])
   const [reading, setReading] = useStoredValue('poetessa-reading', { size: 24, still: false })
-  const [filters, setFilters] = useState({ query: '', category: '', order: 'newest', savedOnly: false, limit: 15 })
+  const [filters, setFilters] = useState({ query: '', category: '', order: 'newest', savedOnly: false })
+  const [kinetic, setKinetic] = useState(false)
   const [poems, setPoems] = useState(null)
   const [loadError, setLoadError] = useState(false)
   const root = useRef(null)
@@ -64,6 +67,7 @@ function App() {
   const pathRef = useRef(path)
   const initialPath = useRef(path)
   const libraryScroll = useRef(0)
+  const libraryCover = useRef(null)
   const viewed = useRef(false)
   const home = path === HOME
   const about = path === ABOUT
@@ -99,29 +103,41 @@ function App() {
     if ((library || poemId) && !poems && !loadError) openCatalogue()
   }, [library, poemId, poems, loadError])
 
-  function changePath(next, push) {
+  function changePath(next, push, clickedCover) {
     const previous = pathRef.current
     if (previous === next || (push && activeTransition.current)) return
     if (activeTransition.current) {
       activeTransition.current.kill()
       activeTransition.current = null
-      curtain.current.style.visibility = 'hidden'
-      curtain.current.style.pointerEvents = 'none'
+      clearKinetic(curtain.current)
+      setKinetic(false)
     }
-    if (previous === LIBRARY) libraryScroll.current = window.scrollY
+    const opening = previous === LIBRARY && next.startsWith(POEM_PATH)
+    const returning = previous.startsWith(POEM_PATH) && next === LIBRARY
+    if (previous === LIBRARY) {
+      libraryScroll.current = window.scrollY
+      if (opening) {
+        const poem = next.slice(POEM_PATH.length)
+        libraryCover.current = captureCover(clickedCover || document.querySelector(`.cover[data-poem="${CSS.escape(poem)}"]`))
+      }
+    }
     const apply = () => {
       if (push && currentPath() !== next) history.pushState(null, '', next)
       pathRef.current = next
       setPath(next)
       setIntro(false)
     }
-    const crossing = (previous === LIBRARY && !next.startsWith(POEM_PATH))
-      || (next === LIBRARY && !previous.startsWith(POEM_PATH))
-    if (next === LIBRARY && previous !== LIBRARY && !previous.startsWith(POEM_PATH)) libraryScroll.current = 0
+    if (next === LIBRARY && previous !== LIBRARY && !returning) {
+      libraryScroll.current = 0
+      libraryCover.current = null
+    }
     if (next === LIBRARY && !poems && !loadError) openCatalogue()
-    if (crossing && !reduced && !intro) {
-      activeTransition.current = kineticTransition(curtain.current, next === LIBRARY, apply, () => {
+    const origin = (opening || returning) && libraryCover.current
+    if (origin && !reduced && !intro) {
+      setKinetic(true)
+      activeTransition.current = kineticTransition(curtain.current, origin, opening, () => flushSync(apply), () => {
         activeTransition.current = null
+        setKinetic(false)
       })
     } else {
       apply()
@@ -143,15 +159,17 @@ function App() {
     if (path === initialPath.current && !viewed.current) return
     viewed.current = true
     if ((library || poemId) && !poems && !loadError) return
-    document.querySelector('main h1')?.focus({ preventScroll: true })
     window.scrollTo(0, library ? libraryScroll.current : 0)
+    const origin = library && libraryCover.current
+    const focus = origin?.visible && document.querySelector(`.cover[data-poem="${CSS.escape(origin.id)}"] a`)
+    ;(focus || document.querySelector('main h1'))?.focus({ preventScroll: true })
   }, [path, library, poemId, poems, loadError])
 
   function navigate(next) {
     return (event) => {
       if (event && (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return
       event?.preventDefault()
-      changePath(next, true)
+      changePath(next, true, event?.currentTarget.closest('.cover'))
     }
   }
 
@@ -182,7 +200,7 @@ function App() {
       {poem && (
         <Reader key={poem.id} poem={poem} previous={poems[poemIndex - 1]} next={poems[poemIndex + 1]}
           saved={favorites.includes(poem.id)} toggleFavorite={() => toggleFavorite(poem.id)} reading={reading}
-          setReading={setReading} animate={!reduced && !reading.still} navigate={navigate} />
+          setReading={setReading} animate={!reduced && !reading.still} kinetic={kinetic} navigate={navigate} />
       )}
       {(library || poemId) && !poems && (
         <main id="content" className="interior message">
@@ -202,13 +220,7 @@ function App() {
           <a href={PROFILE} target="_blank" rel="noreferrer">Стихи.ру</a>
         </footer>
       )}
-      <div className="kinetic" ref={curtain} aria-hidden="true">
-        <div className="kinetic__type">
-          {Array.from({ length: 7 }, (_, index) => <div className="kinetic__line" key={index}>
-            География чувств &nbsp; География чувств
-          </div>)}
-        </div>
-      </div>
+      <div className="kinetic" ref={curtain} aria-hidden="true" />
       {intro && <div className="intro" aria-hidden="true"><div className="intro__autograph"><Signature writing /></div></div>}
     </div>
   )

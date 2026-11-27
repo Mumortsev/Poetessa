@@ -1,51 +1,47 @@
 import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import { Bookmark, dateTime } from './Library'
-import { revealStanza } from './motion'
+import { playCharacters } from './characters'
 
-function AnimatedStanza({ text, animate }) {
-  const stanza = useRef(null)
-  const [settled, setSettled] = useState(false)
-
-  useLayoutEffect(() => {
-    if (!animate || settled) return
-    const element = stanza.current
-    let tween
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return
-      observer.disconnect()
-      tween = revealStanza(element, () => setSettled(true))
-    }, { rootMargin: '0px 0px 48px 0px' })
-    observer.observe(element)
-    return () => {
-      observer.disconnect()
-      tween?.kill()
-    }
-  }, [animate, settled])
-
-  if (!animate || settled) return text
+function Verse({ text, size }) {
+  let line = 0
   return (
-    <span ref={stanza}>
-      <span className="sr-only">{text}</span>
-      <span aria-hidden="true">
-        {text.split(/(\s+)/u).map((word, wordIndex) => (
-          /^\s*$/u.test(word) ? word : (
-            <span className="verse-word" key={wordIndex}>
-              {Array.from(word).map((char, index) => (
-                <span className="verse-char-mask" key={index}><span className="verse-char">{char}</span></span>
-              ))}
-            </span>
-          )
-        ))}
-      </span>
-    </span>
+    <div className="verse" style={{ '--verse-size': `${size / 16}rem` }}>
+      {text.split(/(\n[\t \u00a0]*\n(?:[\t \u00a0]*\n)*)/u).map((part, index) => (
+        <Fragment key={index}>{index % 2 ? part : (
+          <span className="verse-stanza">
+            {part.split(/(\n)/u).map((segment, segmentIndex) => (
+              <Fragment key={segmentIndex}>
+                {segment.trim() ? <span className="verse-line" data-character-line={line++}>{segment}</span> : segment}
+              </Fragment>
+            ))}
+          </span>
+        )}</Fragment>
+      ))}
+    </div>
   )
 }
 
 export default function Reader({
-  poem, previous, next, saved, toggleFavorite, reading, setReading, animate, navigate,
+  poem, previous, next, saved, toggleFavorite, reading, setReading, animate, kinetic, navigate,
 }) {
+  const article = useRef(null)
+  const [skipped, setSkipped] = useState(false)
   const [shareStatus, setShareStatus] = useState('')
   const shareField = useRef(null)
+  const characterMotion = animate && !skipped
+
+  useLayoutEffect(() => {
+    if (!characterMotion || kinetic) return
+    const cleanup = playCharacters(article.current)
+    const skipOnEscape = (event) => {
+      if (event.key === 'Escape') setSkipped(true)
+    }
+    window.addEventListener('keydown', skipOnEscape)
+    return () => {
+      cleanup()
+      window.removeEventListener('keydown', skipOnEscape)
+    }
+  }, [characterMotion, kinetic])
 
   async function share() {
     const url = window.location.href
@@ -68,11 +64,13 @@ export default function Reader({
       <div className="reader__return">
         <a className="text-button" href="#/library" onClick={navigate('#/library')}>К библиотеке</a>
       </div>
-      <article className="reading-page">
+      <article className="reading-page" ref={article} data-character-motion={characterMotion}>
         <header className="reading-page__heading">
-          <p className="eyebrow">{poem.category}</p>
-          <h1 tabIndex="-1">{poem.title}</h1>
-          <time dateTime={dateTime(poem)} title={`${poem.date} ${poem.time}`}>{poem.date}</time>
+          <div className="reading-page__folio">
+            <p className="eyebrow">{poem.category}</p>
+            <time dateTime={dateTime(poem)} title={`${poem.date} ${poem.time}`}>{poem.date}</time>
+          </div>
+          <h1 tabIndex="-1" data-character-line="title">{poem.title}</h1>
         </header>
         <div className="reading-tools" aria-label="Настройки чтения">
           <div className="font-size">
@@ -87,11 +85,10 @@ export default function Reader({
             Без анимации
           </label>
         </div>
-        <div className="verse" style={{ '--verse-size': `${reading.size / 16}rem` }}>
-          {poem.text.split(/(\n[\t \u00a0]*\n(?:[\t \u00a0]*\n)*)/u).map((part, index) => (
-            <Fragment key={index}>{index % 2 ? part : <AnimatedStanza text={part} animate={animate && Boolean(part.trim())} />}</Fragment>
-          ))}
-        </div>
+        {characterMotion && (
+          <button className="text-button reader__skip" onClick={() => setSkipped(true)}>Пропустить анимацию</button>
+        )}
+        <Verse text={poem.text} size={reading.size} />
         <div className="reading-actions">
           <button className="text-button" aria-pressed={saved} onClick={toggleFavorite}>
             <Bookmark active={saved} /> {saved ? 'В избранном' : 'В избранное'}
