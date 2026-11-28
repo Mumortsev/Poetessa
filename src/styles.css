@@ -587,13 +587,16 @@ html[data-motion=off] .character-overlay { display: none; }
 
 @media (max-width: 430px) {
   .brand { width: clamp(7rem, calc(100vw - 11rem), 11.25rem); }
+  .signature { font-size: 11.5cqw; line-height: 3.4; }
+  .site--hero .signature { text-shadow: 0 1px 4px #211a18, 0 0 10px #211a18; }
+  .site--hero .site-nav { text-shadow: 0 1px 4px #211a18, 0 0 10px #211a18; }
   .cover__link { padding-inline: .64rem; }
 }
 @media (max-width: 430px), (max-width: 540px) and (min-aspect-ratio: 4/5) {
   .site-nav { gap: .12rem; }
   .desktop-nav { display: none; }
   .compact-nav { display: block; }
-  .site-nav a { font-size: .795rem; }
+  .site-nav a { font-size: 1rem; }
 }
 @media (max-width: 350px) {
   .signature {
