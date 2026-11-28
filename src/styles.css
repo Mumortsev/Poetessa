@@ -531,7 +531,12 @@ html[data-motion=off] *, html[data-motion=off] *::before, html[data-motion=off] 
 .reading-page__heading h1 { position: relative; line-height: 1.02; }
 .reading-nav a { min-height: 44px; overflow-wrap: anywhere; }
 .reader__skip { margin-bottom: 0; }
-[data-character-revealed=running] > .character-source { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion=off]) [data-character-motion] [data-character-line]:not([data-character-revealed=settled]) > .character-source {
+    opacity: 0;
+  }
+}
+html[data-motion=off] .character-overlay { display: none; }
 .character-overlay { position: absolute; inset: 0; padding-inline-start: inherit; overflow: clip; pointer-events: none; }
 .animated-letter-mask, .animated-word-mask, .animated-letter, .animated-word { text-indent: 0; }
 .animated-word-mask { display: inline-block; }

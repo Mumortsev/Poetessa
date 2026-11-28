@@ -8,26 +8,42 @@ export default function Reader({
   poem, previous, next, saved, toggleFavorite, reading, setReading, animate, kinetic, navigate, lite,
 }) {
   const article = useRef(null)
+  const [motionAtOpen] = useState(animate)
   const [skipped, setSkipped] = useState(false)
   const [shareStatus, setShareStatus] = useState('')
   const shareField = useRef(null)
   const [manualShare, setManualShare] = useState('')
-  const characterMotion = animate && !skipped
+  const characterMotion = motionAtOpen && animate && !skipped
+
+  useLayoutEffect(() => {
+    if (!animate && motionAtOpen) setSkipped(true)
+  }, [animate, motionAtOpen])
 
   useLayoutEffect(() => {
     if (!characterMotion || kinetic) return
     let cancelled = false
     let cleanup
-    const latestStart = performance.now() + 150
+    const showPlainText = () => {
+      if (cancelled) return
+      cancelled = true
+      clearTimeout(deadline)
+      setSkipped(true)
+    }
+    const deadline = setTimeout(showPlainText, 150)
+
     import('./characters').then(({ playCharacters }) => {
-      if (!cancelled && article.current && performance.now() <= latestStart) cleanup = playCharacters(article.current, lite)
-    }).catch(() => { /* The source text remains visible. */ })
+      if (cancelled) return
+      clearTimeout(deadline)
+      cleanup = playCharacters(article.current, lite)
+    }).catch(showPlainText)
+
     const skipOnEscape = (event) => {
-      if (event.key === 'Escape') setSkipped(true)
+      if (event.key === 'Escape') showPlainText()
     }
     window.addEventListener('keydown', skipOnEscape)
     return () => {
       cancelled = true
+      clearTimeout(deadline)
       cleanup?.()
       window.removeEventListener('keydown', skipOnEscape)
     }
@@ -55,7 +71,7 @@ export default function Reader({
       <div className="reader__return">
         <a className="text-button" href={href(LIBRARY)} onClick={navigate(LIBRARY)}>К библиотеке</a>
       </div>
-      <article className="reading-page" ref={article}>
+      <article className="reading-page" ref={article} data-character-motion={characterMotion ? '' : undefined}>
         <header className="reading-page__heading">
           <div className="reading-page__folio">
             <p className="eyebrow">{poem.category}</p>

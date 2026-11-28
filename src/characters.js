@@ -7,7 +7,7 @@ gsap.registerPlugin(SplitText)
 // expo.out rise, with a stagger across each line's letters or words.
 export function playCharacters(article, lite) {
   const title = article.querySelector('h1')
-  const lines = Array.from(article.querySelectorAll('.verse-line[data-character-line]'))
+  const lines = Array.from(article.querySelectorAll('.verse-line[data-character-line]:not([data-character-revealed=settled])'))
   const running = new Map()
   const pending = []
   let frame = 0
@@ -64,7 +64,6 @@ export function playCharacters(article, lite) {
     if (pending.length) frame = requestAnimationFrame(nextFrame)
   }
 
-  reveal(title, .06)
   const observer = new IntersectionObserver((entries) => {
     let stanza
     let pause = 0
@@ -79,6 +78,7 @@ export function playCharacters(article, lite) {
     })
     if (!frame && pending.length) frame = requestAnimationFrame(nextFrame)
   }, { rootMargin: '0px 0px 100px 0px' })
+  if (title.dataset.characterRevealed !== 'settled') reveal(title, .06)
   lines.forEach((line) => observer.observe(line))
 
   function settleWhenHidden() {
