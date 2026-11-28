@@ -3,8 +3,11 @@ import { BASE, LIBRARY, href } from './routes'
 
 export const portraitMedia = '(max-aspect-ratio: 4/5)'
 export const portraitSizes = '(min-width: 820px) 512px, 92vw'
-const landscapeMedia = '(aspect-ratio > 4/5)'
-const asset = (name) => `${BASE}images/${name}`
+export const landscapeMedia = '(aspect-ratio > 4/5)'
+// With object-fit: cover, the height can determine the rendered image width.
+export const heroPortraitSizes = 'max(100vw, 75svh)'
+export const heroLandscapeSizes = 'calc(max(100vw, 177.778svh) + 29px)'
+const asset = (name) => `${BASE}images/${name}?v=2`
 
 export function imageSet(view, type) {
   const widths = view === 'portrait' ? [480, 768, 1086] : [768, 1200, 1536]
@@ -16,13 +19,13 @@ export function imageSet(view, type) {
 
 export function Portrait({ hero = false, landscape = false, leading = false }) {
   const view = hero || landscape ? 'landscape' : 'portrait'
-  const sizes = hero ? '100vw' : view === 'landscape' ? '(min-width: 820px) 48vw, 92vw' : portraitSizes
+  const sizes = hero ? heroLandscapeSizes : view === 'landscape' ? '(min-width: 820px) 48vw, 92vw' : portraitSizes
 
   return (
     <picture className={hero ? 'hero__picture' : undefined}>
       {hero && ['avif', 'webp'].map((type) => (
         <source key={type} media={portraitMedia} type={`image/${type}`}
-          srcSet={imageSet('portrait', type)} sizes="100vw" width="1086" height="1448" />
+          srcSet={imageSet('portrait', type)} sizes={heroPortraitSizes} width="1086" height="1448" />
       ))}
       <source media={hero ? landscapeMedia : undefined} type="image/avif" srcSet={imageSet(view, 'avif')} sizes={sizes} />
       <img src={asset(view === 'landscape' ? 'landscape-1200.webp' : 'portrait.webp')}
@@ -75,12 +78,12 @@ export default function Hero({ instant = false, navigate }) {
     <main id="content" ref={hero} className="hero">
       <div className="hero__mask"><Portrait hero /><div className="hero__scrim" aria-hidden="true" /></div>
       <div className="hero__copy">
-        <p className="hero__kicker" data-hero-interface>Портрет между строк</p>
         <h1 className="hero__title" tabIndex="-1">
           <span className="hero__title-clip"><span data-hero-title="left">География</span></span>
           <span className="hero__title-clip"><span data-hero-title="right">чувств</span></span>
         </h1>
         <div className="hero__folio" data-hero-interface>
+          <p className="hero__kicker">Портрет между строк</p>
           <a className="hero__action" href={href(LIBRARY)} onClick={navigate?.(LIBRARY)}>Читать стихи</a>
         </div>
       </div>

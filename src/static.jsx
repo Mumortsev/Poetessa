@@ -1,12 +1,12 @@
 import { Suspense } from 'react'
-import Hero, { imageSet, portraitMedia, portraitSizes } from './Hero'
+import Hero from './Hero'
 import Verse from './Verse'
 import Library from './Library'
 import { About, SiteFooter, SiteHeader } from './Site'
 import { dateTime, defaultFilters, indexCatalogue, PAGE_SIZE } from './catalogue'
 import { LIBRARY, href, poemPath } from './routes'
 
-export { imageSet, portraitMedia, portraitSizes }
+export { heroLandscapeSizes, heroPortraitSizes, imageSet, landscapeMedia, portraitMedia, portraitSizes } from './Hero'
 
 export function StaticHome() {
   return (

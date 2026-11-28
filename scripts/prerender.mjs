@@ -49,7 +49,10 @@ const pages = [
 ]
 
 try {
-  const { StaticHome, StaticAbout, StaticPage, imageSet, portraitMedia, portraitSizes } = await server.ssrLoadModule('/src/static.jsx')
+  const {
+    StaticHome, StaticAbout, StaticPage, heroLandscapeSizes, heroPortraitSizes,
+    imageSet, landscapeMedia, portraitMedia, portraitSizes,
+  } = await server.ssrLoadModule('/src/static.jsx')
 
   for (const page of pages) {
     const { path, title, description, poem } = page
@@ -85,8 +88,8 @@ try {
       '<meta name="twitter:card" content="summary_large_image">',
       `<script type="application/ld+json">${json(tags)}</script>`,
       ...(isHome ? [
-        `<link rel="preload" as="image" type="image/avif" media="${portraitMedia}" imagesrcset="${imageSet('portrait', 'avif')}" imagesizes="100vw" fetchpriority="high">`,
-        `<link rel="preload" as="image" type="image/avif" media="(aspect-ratio > 4/5)" imagesrcset="${imageSet('landscape', 'avif')}" imagesizes="100vw" fetchpriority="high">`,
+        `<link rel="preload" as="image" type="image/avif" media="${portraitMedia}" imagesrcset="${imageSet('portrait', 'avif')}" imagesizes="${heroPortraitSizes}" fetchpriority="high">`,
+        `<link rel="preload" as="image" type="image/avif" media="${landscapeMedia}" imagesrcset="${imageSet('landscape', 'avif')}" imagesizes="${heroLandscapeSizes}" fetchpriority="high">`,
         displayPreload,
       ] : []),
       ...(poem ? [
