@@ -49,11 +49,12 @@ const pages = [
 ]
 
 try {
-  const { StaticHome, StaticPage, imageSet, portraitMedia } = await server.ssrLoadModule('/src/static.jsx')
+  const { StaticHome, StaticAbout, StaticPage, imageSet, portraitMedia, portraitSizes } = await server.ssrLoadModule('/src/static.jsx')
 
   for (const page of pages) {
     const { path, title, description, poem } = page
     const isHome = path === '/'
+    const isAbout = path === '/about/'
     const url = urlOf(path)
     const date = poem && poem.date.split('.').reverse().join('-')
     const tags = {
@@ -76,6 +77,10 @@ try {
         'image:width': 1200, 'image:height': 675, 'image:alt': author,
         type: poem ? 'article' : 'website',
       }).map(([name, value]) => `<meta property="og:${name}" content="${escape(value)}">`),
+      ...(isAbout ? [
+        displayPreload,
+        `<link rel="preload" as="image" type="image/avif" imagesrcset="${imageSet('portrait', 'avif')}" imagesizes="${portraitSizes}" fetchpriority="high">`,
+      ] : []),
       ...(poem ? [`<meta property="article:published_time" content="${date}">`] : []),
       '<meta name="twitter:card" content="summary_large_image">',
       `<script type="application/ld+json">${json(tags)}</script>`,
@@ -91,8 +96,8 @@ try {
       ] : []),
       ...(path === '/library/' ? viewPreloads('src/Library.jsx') : []),
     ].join('\n    ')
-    const markup = isHome
-      ? `<div id="root" data-page="home">${renderToString(createElement(StaticHome))}</div>`
+    const markup = isHome || isAbout
+      ? `<div id="root" data-page="${isHome ? 'home' : 'about'}">${renderToString(createElement(isHome ? StaticHome : StaticAbout))}</div>`
       : `<div id="static-page">${renderToStaticMarkup(createElement(StaticPage, { path, poem, poems }))}</div><div id="root" hidden></div>${poem ? `<script id="published-poem" type="application/json">${json({ ...poem, sharedTitle: titleCounts.get(poem.title) > 1 })}</script>` : ''}`
     const folder = join(root, path.slice(1))
     await mkdir(folder, { recursive: true })

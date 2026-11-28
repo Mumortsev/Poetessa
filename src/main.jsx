@@ -356,5 +356,7 @@ function App() {
 const mount = document.getElementById('root')
 const initial = currentPath()
 if (location.hash.startsWith('#/')) history.replaceState(null, '', href(initial))
-if (mount.dataset.page === 'home' && initial === HOME) hydrateRoot(mount, <App />)
+if ((mount.dataset.page === 'home' && initial === HOME) || (mount.dataset.page === 'about' && initial === ABOUT)) {
+  hydrateRoot(mount, <App />)
+}
 else createRoot(mount).render(<App />)

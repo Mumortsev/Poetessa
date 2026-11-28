@@ -30,7 +30,7 @@ export function About() {
         <p>Автор стихотворений о любви, отношениях и внутренней жизни. На её странице на Стихи.ру опубликованы любовная и философская лирика.</p>
         <a className="text-button" href={PROFILE} target="_blank" rel="noreferrer">Страница автора на Стихи.ру</a>
       </div>
-      <figure className="about__portrait"><Portrait /></figure>
+      <figure className="about__portrait"><Portrait leading /></figure>
       <figure className="about__landscape"><Portrait landscape /></figure>
     </main>
   )

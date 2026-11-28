@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { BASE, LIBRARY, href } from './routes'
 
 export const portraitMedia = '(max-aspect-ratio: 4/5)'
+export const portraitSizes = '(min-width: 820px) 512px, 92vw'
 const landscapeMedia = '(aspect-ratio > 4/5)'
 const asset = (name) => `${BASE}images/${name}`
 
@@ -13,9 +14,9 @@ export function imageSet(view, type) {
   }).join(', ')
 }
 
-export function Portrait({ hero = false, landscape = false }) {
+export function Portrait({ hero = false, landscape = false, leading = false }) {
   const view = hero || landscape ? 'landscape' : 'portrait'
-  const sizes = hero ? '100vw' : view === 'landscape' ? '(min-width: 820px) 48vw, 92vw' : '(min-width: 820px) 512px, 92vw'
+  const sizes = hero ? '100vw' : view === 'landscape' ? '(min-width: 820px) 48vw, 92vw' : portraitSizes
 
   return (
     <picture className={hero ? 'hero__picture' : undefined}>
@@ -28,7 +29,8 @@ export function Portrait({ hero = false, landscape = false }) {
         srcSet={imageSet(view, 'webp')} sizes={sizes}
         alt={landscape ? 'Анжела Федоренко на террасе' : 'Анжела Федоренко'}
         width={view === 'landscape' ? '1536' : '1086'} height={view === 'landscape' ? '864' : '1448'}
-        fetchPriority={hero ? 'high' : undefined} loading={hero ? undefined : 'lazy'} decoding={hero ? undefined : 'async'} />
+        fetchPriority={hero || leading ? 'high' : undefined} loading={hero || leading ? undefined : 'lazy'}
+        decoding={hero || leading ? undefined : 'async'} />
     </picture>
   )
 }

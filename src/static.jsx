@@ -1,12 +1,12 @@
 import { Suspense } from 'react'
-import Hero, { imageSet, portraitMedia } from './Hero'
+import Hero, { imageSet, portraitMedia, portraitSizes } from './Hero'
 import Verse from './Verse'
 import Library from './Library'
 import { About, SiteFooter, SiteHeader } from './Site'
 import { dateTime, defaultFilters, indexCatalogue, PAGE_SIZE } from './catalogue'
-import { ABOUT, LIBRARY, href, poemPath } from './routes'
+import { LIBRARY, href, poemPath } from './routes'
 
-export { imageSet, portraitMedia }
+export { imageSet, portraitMedia, portraitSizes }
 
 export function StaticHome() {
   return (
@@ -20,14 +20,25 @@ export function StaticHome() {
   )
 }
 
+export function StaticAbout() {
+  return (
+    <div className="site">
+      <SiteHeader about />
+      <About />
+      <Suspense fallback={null} />
+      <SiteFooter withTop />
+      <div className="kinetic" aria-hidden="true" />
+      <div className="sr-only" role="status"></div>
+    </div>
+  )
+}
+
 export function StaticPage({ path, poem, poems }) {
   const library = path === LIBRARY
-  const about = path === ABOUT
   const catalogue = library ? indexCatalogue(poems) : []
   return (
     <div className="site">
-      <SiteHeader library={library || Boolean(poem)} about={about} />
-      {about && <About />}
+      <SiteHeader library={library || Boolean(poem)} />
       {poem && (
         <main id="content" className="interior reader">
           <div className="reader__return"><a className="text-button" href={href(LIBRARY)}>К библиотеке</a></div>
