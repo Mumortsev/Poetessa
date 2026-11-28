@@ -11,7 +11,7 @@ export { imageSet, portraitMedia, portraitSizes }
 export function StaticHome() {
   return (
     <div className="site site--hero">
-      <SiteHeader home />
+      <SiteHeader />
       <Hero />
       <Suspense fallback={null} />
       <div className="kinetic" aria-hidden="true" />

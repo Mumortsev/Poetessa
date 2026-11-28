@@ -75,12 +75,12 @@ export default function Hero({ instant = false, navigate }) {
     <main id="content" ref={hero} className="hero">
       <div className="hero__mask"><Portrait hero /><div className="hero__scrim" aria-hidden="true" /></div>
       <div className="hero__copy">
+        <p className="hero__kicker" data-hero-interface>Портрет между строк</p>
         <h1 className="hero__title" tabIndex="-1">
           <span className="hero__title-clip"><span data-hero-title="left">География</span></span>
           <span className="hero__title-clip"><span data-hero-title="right">чувств</span></span>
         </h1>
         <div className="hero__folio" data-hero-interface>
-          <p className="hero__kicker">Портрет между строк</p>
           <a className="hero__action" href={href(LIBRARY)} onClick={navigate?.(LIBRARY)}>Читать стихи</a>
         </div>
       </div>

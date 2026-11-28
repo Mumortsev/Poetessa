@@ -2,6 +2,7 @@ import { Component, lazy, startTransition, Suspense, useDeferredValue, useEffect
 import { createRoot, hydrateRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import Hero from './Hero'
+import useTheme from './theme'
 import { About, SiteFooter, SiteHeader } from './Site'
 import { PAGE_SIZE, defaultFilters, indexCatalogue, selectPoems } from './catalogue'
 import { ABOUT, BASE, HOME, LIBRARY, currentPath, getPoemId, href } from './routes'
@@ -71,6 +72,7 @@ function Pending() {
 }
 
 function App() {
+  const { darkTheme, toggleTheme } = useTheme()
   const [path, setPath] = useState(currentPath)
   const [systemReduced, setSystemReduced] = useState(false)
   const [motionOff, setMotionOff] = useState(false)
@@ -321,7 +323,7 @@ function App() {
 
   return (
     <div className={`site${home ? ' site--hero' : ''}`}>
-      <SiteHeader {...{ home, about, navigate, motionOff, toggleMotion }} library={library || Boolean(poemId)} />
+      <SiteHeader {...{ about, navigate, motionOff, toggleMotion, darkTheme, toggleTheme }} library={library || Boolean(poemId)} />
       {home && <><Hero instant={disabledMotion} navigate={navigate} /><ClientPageReady onReady={restoreViewport} /></>}
       {about && <><About /><ClientPageReady onReady={restoreViewport} /></>}
       <ViewBoundary key={path}><Suspense fallback={<Pending />}>

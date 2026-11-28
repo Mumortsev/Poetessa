@@ -2,13 +2,51 @@ import Signature from './Signature'
 import { Portrait } from './Hero'
 import { ABOUT, HOME, LIBRARY, PROFILE, href } from './routes'
 
-export function SiteHeader({ home, library, about, navigate, motionOff = false, toggleMotion }) {
+export function SiteHeader({
+  library, about, navigate, motionOff = false, toggleMotion, darkTheme = false, toggleTheme,
+}) {
+  const links = (closeMenu = false) => (
+    <>
+      <a href={href(LIBRARY)} onClick={follow(LIBRARY, closeMenu)} aria-current={library ? 'page' : undefined}>Стихи</a>
+      <a href={href(ABOUT)} onClick={follow(ABOUT, closeMenu)} aria-current={about ? 'page' : undefined}>Об авторе</a>
+    </>
+  )
+
+  function follow(path, closeMenu) {
+    return (event) => {
+      if (closeMenu) event.currentTarget.closest('details').open = false
+      navigate?.(path)(event)
+    }
+  }
+
   return (
     <header className="site-header">
       <a href={href(HOME)} onClick={navigate?.(HOME)} className="brand" aria-label="Анжела Федоренко — главная"><Signature /></a>
-      <nav className="site-nav" aria-label="Основная навигация" data-hero-interface={home ? '' : undefined}>
-        <a href={href(LIBRARY)} onClick={navigate?.(LIBRARY)} aria-current={library ? 'page' : undefined}>Стихи</a>
-        <a href={href(ABOUT)} onClick={navigate?.(ABOUT)} aria-current={about ? 'page' : undefined}>Об авторе</a>
+      <div className="site-nav">
+        <nav className="desktop-nav" aria-label="Основная навигация">{links()}</nav>
+        <details className="compact-nav" onKeyDown={(event) => {
+          if (event.key === 'Escape' && event.currentTarget.open) {
+            event.currentTarget.open = false
+            event.currentTarget.querySelector('summary').focus()
+          }
+        }}>
+          <summary className="icon-button" aria-label="Меню сайта">
+            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.4">
+              <path d="M4 8h14M4 14h14" />
+            </svg>
+          </summary>
+          <nav aria-label="Основная навигация">{links(true)}</nav>
+        </details>
+        <button className="theme-toggle icon-button" aria-label="Тёмная тема" aria-pressed={darkTheme}
+          title={darkTheme ? 'Включить светлую тему' : 'Включить тёмную тему'} onClick={toggleTheme} type="button">
+          <svg className="theme-toggle__moon" aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.4">
+            <path d="M18.7 13.1A7.9 7.9 0 0 1 8.9 3.3a7.9 7.9 0 1 0 9.8 9.8Z" />
+          </svg>
+          <svg className="theme-toggle__sun" aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
+            <circle cx="11" cy="11" r="4.1" />
+            <path d="M11 2.4v2m0 13.2v2M2.4 11h2m13.2 0h2M4.9 4.9l1.4 1.4m9.4 9.4 1.4 1.4m0-12.2-1.4 1.4m-9.4 9.4-1.4 1.4" />
+          </svg>
+        </button>
         <button className="motion-toggle icon-button" aria-label="Отключить движение" aria-pressed={motionOff}
           title={motionOff ? 'Разрешить анимацию' : 'Отключить анимацию'} onClick={toggleMotion} type="button">
           <svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.4">
@@ -16,7 +54,7 @@ export function SiteHeader({ home, library, about, navigate, motionOff = false, 
             {motionOff && <path d="m4 4 14 14" />}
           </svg>
         </button>
-      </nav>
+      </div>
     </header>
   )
 }

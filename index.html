@@ -6,13 +6,20 @@
     <meta name="theme-color" content="#E7E1D6">
     <!-- metadata -->
     <script>
+      let theme;
+      try { theme = localStorage.getItem('poetessa-theme'); } catch {}
+      if (theme !== 'light' && theme !== 'dark') {
+        theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.dataset.theme = theme;
+      document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#241F1D' : '#E7E1D6';
       try {
         const off = JSON.parse(localStorage.getItem('poetessa-motion') ?? 'null')
           ?? JSON.parse(localStorage.getItem('poetessa-reading') ?? '{}').still;
         if (off) document.documentElement.dataset.motion = 'off';
       } catch {}
     </script>
-    <link rel="preload" href="/fonts/greatvibes-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/ekaterina-velikaya-two.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23e7e1d6' d='M0 0h32v32H0z'/%3E%3Cpath fill='%23633b43' d='M7 6h18v6h-1l-1-5H13v18h4v1H7v-1h3V7H7z'/%3E%3C/svg%3E">
     <title data-fallback>География чувств — Анжела Федоренко</title>
   </head>
