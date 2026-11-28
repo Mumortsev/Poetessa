@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  base: './',
+  base: '/Poetessa/',
+  build: { manifest: true },
   esbuild: { jsx: 'automatic' },
 })

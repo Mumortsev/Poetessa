@@ -1,4 +1,5 @@
 import gsap from 'gsap'
+import { coverGlyphs } from './catalogue'
 
 // Codrops KineticTypePageTransition, src/js/typeTransition.js (MIT).
 // The original group scale/rotation and separate line timelines run on a
@@ -34,9 +35,34 @@ const full = 'inset(0% 0% 0% 0%)'
 const passed = 'inset(100% 0% 0% 0%)'
 const restOpacity = 0.32
 
-export function kineticTransition(stage, origin, opening, display, done) {
+export function coverFromPoem(poem, link) {
+  const viewport = { width: window.innerWidth, height: window.innerHeight }
+  const bounds = link?.getBoundingClientRect()
+  const centerX = bounds ? Math.min(viewport.width - 30, bounds.left + bounds.width / 2) : viewport.width / 2
+  const centerY = bounds ? Math.min(viewport.height - 25, Math.max(25, bounds.top + bounds.height / 2)) : viewport.height / 2
+  const width = Math.min(viewport.width, 420)
+  const type = document.createElement('div')
+  type.className = 'cover-art__type'
+  const glyphs = coverGlyphs(poem.title)
+  for (let row = 0; row < 5; row++) {
+    const line = document.createElement('div')
+    line.className = 'cover-art__line'
+    line.textContent = `${glyphs} ${glyphs} ${glyphs} ${glyphs}`
+    type.append(line)
+  }
+  return {
+    id: poem.id, tone: String((poem.number - 1) % 6), type, viewport, centerX, centerY,
+    fontSize: `${width * .39}px`, lineHeight: `${width * .27}px`, x: centerX - width * .7, y: centerY - width * .68,
+    aperture: bounds
+      ? `inset(${Math.max(0, bounds.top)}px ${Math.max(0, viewport.width - bounds.right)}px ${Math.max(0, viewport.height - bounds.bottom)}px ${Math.max(0, bounds.left)}px)`
+      : 'inset(38% 25% 38% 25%)',
+  }
+}
+
+export function kineticTransition(stage, origin, opening, display, done, lite) {
   const group = origin.type.cloneNode(true)
-  const lines = [...group.querySelectorAll('.cover-art__line')]
+  if (lite) [...group.children].slice(3).forEach((line) => line.remove())
+  const lines = Array.from(group.children)
   const { x, y, centerX, centerY, viewport, aperture } = origin
   const dx = viewport.width / 2 - centerX
   const dy = viewport.height / 2 - centerY
@@ -75,7 +101,7 @@ export function kineticTransition(stage, origin, opening, display, done) {
           { opacity: 0, duration: 1.5, ease: 'power1.in' },
         ],
       }, 0)
-      .call(display, [], 1.88)
+      .call(display, [], 1.59)
       .to(stage, { clipPath: passed, duration: .75, ease: 'power3.inOut' }, 1.93)
   } else {
     timeline.to(stage, { clipPath: full, duration: .5, ease: 'power3.inOut' }, 0)
@@ -87,10 +113,10 @@ export function kineticTransition(stage, origin, opening, display, done) {
           { opacity: restOpacity, duration: 1.5, ease: 'power1.in' },
         ],
       }, 0)
-      .call(display, [], .54)
+      .call(display, [], .55)
       .to(stage, { clipPath: aperture, duration: .83, ease: 'power3.inOut' }, 1.75)
   }
-  return timeline
+  return timeline.timeScale(lite ? 2.2 : 1.85)
 }
 
 export function clearKinetic(stage) {

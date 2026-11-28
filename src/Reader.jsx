@@ -1,50 +1,40 @@
-import { Fragment, useLayoutEffect, useRef, useState } from 'react'
-import { Bookmark, dateTime } from './Library'
-import { playCharacters } from './characters'
-
-function Verse({ text, size }) {
-  let line = 0
-  return (
-    <div className="verse" style={{ '--verse-size': `${size / 16}rem` }}>
-      {text.split(/(\n[\t \u00a0]*\n(?:[\t \u00a0]*\n)*)/u).map((part, index) => (
-        <Fragment key={index}>{index % 2 ? part : (
-          <span className="verse-stanza">
-            {part.split(/(\n)/u).map((segment, segmentIndex) => (
-              <Fragment key={segmentIndex}>
-                {segment.trim() ? <span className="verse-line" data-character-line={line++}>{segment}</span> : segment}
-              </Fragment>
-            ))}
-          </span>
-        )}</Fragment>
-      ))}
-    </div>
-  )
-}
+import { useLayoutEffect, useRef, useState } from 'react'
+import Bookmark from './Bookmark'
+import Verse from './Verse'
+import { dateTime } from './catalogue'
+import { LIBRARY, href, poemPath } from './routes'
 
 export default function Reader({
-  poem, previous, next, saved, toggleFavorite, reading, setReading, animate, kinetic, navigate,
+  poem, previous, next, saved, toggleFavorite, reading, setReading, animate, kinetic, navigate, lite,
 }) {
   const article = useRef(null)
   const [skipped, setSkipped] = useState(false)
   const [shareStatus, setShareStatus] = useState('')
   const shareField = useRef(null)
+  const [manualShare, setManualShare] = useState('')
   const characterMotion = animate && !skipped
 
   useLayoutEffect(() => {
     if (!characterMotion || kinetic) return
-    const cleanup = playCharacters(article.current)
+    let cancelled = false
+    let cleanup
+    const latestStart = performance.now() + 150
+    import('./characters').then(({ playCharacters }) => {
+      if (!cancelled && article.current && performance.now() <= latestStart) cleanup = playCharacters(article.current, lite)
+    }).catch(() => { /* The source text remains visible. */ })
     const skipOnEscape = (event) => {
       if (event.key === 'Escape') setSkipped(true)
     }
     window.addEventListener('keydown', skipOnEscape)
     return () => {
-      cleanup()
+      cancelled = true
+      cleanup?.()
       window.removeEventListener('keydown', skipOnEscape)
     }
-  }, [characterMotion, kinetic])
+  }, [characterMotion, kinetic, lite])
 
   async function share() {
-    const url = window.location.href
+    const url = new URL(href(poemPath(poem.id)), window.location.origin).href
     try {
       if (navigator.share) {
         await navigator.share({ title: poem.title, url })
@@ -54,6 +44,7 @@ export default function Reader({
       setShareStatus('Ссылка скопирована')
     } catch (error) {
       if (error.name === 'AbortError') return
+      setManualShare(url)
       setShareStatus('copy')
       requestAnimationFrame(() => shareField.current?.select())
     }
@@ -62,17 +53,17 @@ export default function Reader({
   return (
     <main id="content" className="interior reader">
       <div className="reader__return">
-        <a className="text-button" href="#/library" onClick={navigate('#/library')}>К библиотеке</a>
+        <a className="text-button" href={href(LIBRARY)} onClick={navigate(LIBRARY)}>К библиотеке</a>
       </div>
-      <article className="reading-page" ref={article} data-character-motion={characterMotion}>
+      <article className="reading-page" ref={article}>
         <header className="reading-page__heading">
           <div className="reading-page__folio">
             <p className="eyebrow">{poem.category}</p>
             <time dateTime={dateTime(poem)} title={`${poem.date} ${poem.time}`}>{poem.date}</time>
           </div>
-          <h1 tabIndex="-1" data-character-line="title">{poem.title}</h1>
+          <h1 tabIndex="-1" data-character-line="title"><span className="character-source">{poem.title}</span></h1>
         </header>
-        <div className="reading-tools" aria-label="Настройки чтения">
+        <div className="reading-tools" role="group" aria-label="Настройки чтения">
           <div className="font-size">
             <button className="icon-button" aria-label="Уменьшить размер текста" disabled={reading.size <= 18}
               onClick={() => setReading({ ...reading, size: reading.size - 2 })}>А−</button>
@@ -80,30 +71,26 @@ export default function Reader({
             <button className="icon-button" aria-label="Увеличить размер текста" disabled={reading.size >= 40}
               onClick={() => setReading({ ...reading, size: reading.size + 2 })}>А+</button>
           </div>
-          <label className="motion-choice">
-            <input type="checkbox" checked={reading.still} onChange={(event) => setReading({ ...reading, still: event.target.checked })} />
-            Без анимации
-          </label>
+          {characterMotion && (
+            <button className="text-button reader__skip" onClick={() => setSkipped(true)}>Пропустить анимацию</button>
+          )}
         </div>
-        {characterMotion && (
-          <button className="text-button reader__skip" onClick={() => setSkipped(true)}>Пропустить анимацию</button>
-        )}
         <Verse text={poem.text} size={reading.size} />
         <div className="reading-actions">
-          <button className="text-button" aria-pressed={saved} onClick={toggleFavorite}>
+          <button className="text-button" aria-pressed={saved} onClick={() => toggleFavorite(poem)}>
             <Bookmark active={saved} /> {saved ? 'В избранном' : 'В избранное'}
           </button>
           <button className="text-button" onClick={share}>Поделиться</button>
           <a className="text-button" href={poem.source} target="_blank" rel="noreferrer">Оригинал на Стихи.ру</a>
         </div>
         {shareStatus === 'copy'
-          ? <input className="share-url" ref={shareField} aria-label="Ссылка на стихотворение" readOnly value={window.location.href} />
+          ? <input className="share-url" ref={shareField} aria-label="Ссылка на стихотворение" readOnly value={manualShare} />
           : <p className="share-status" role="status">{shareStatus}</p>}
       </article>
       <nav className="reading-nav" aria-label="Другие стихотворения">
         {[['Предыдущее', previous], ['Следующее', next]].map(([label, item]) => {
-          const path = item && `#/poem/${item.id}`
-          return path ? <a key={label} href={path} onClick={navigate(path)}><span>{label}</span>{item.title}</a> : <span key={label} />
+          const path = item && poemPath(item.id)
+          return path ? <a key={label} href={href(path)} onClick={navigate(path)}><span>{label}</span>{item.title}</a> : <span key={label} />
         })}
       </nav>
     </main>

@@ -1,4 +1,5 @@
 """Import the author's complete public Stihi.ru catalogue. Uses Python's standard library."""
+import argparse
 import concurrent.futures
 import html
 import json
@@ -50,6 +51,9 @@ def poem(row):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--check', action='store_true', help='Compare every publication against the saved catalogue')
+    arguments = parser.parse_args()
     first = fetch(PROFILE)
     count = int(re.search(r'Произведений:\s*<b>(\d+)</b>', first)[1])
     links = sorted(set(re.findall(r'/avtor/anzhela25&s=\d+', first)),
@@ -61,7 +65,18 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
         poems = list(executor.map(poem, rows))
     target = Path(__file__).resolve().parents[1] / 'src/data/poems.json'
-    target.write_text(json.dumps(poems, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    if arguments.check:
+        saved = json.loads(target.read_text(encoding='utf-8'))
+        before = {item['id']: item for item in saved}
+        after = {item['id']: item for item in poems}
+        changed = [key for key in sorted(before.keys() | after.keys()) if before.get(key) != after.get(key)]
+        if changed or len(before) != len(saved) or saved != poems:
+            raise SystemExit(f'Catalogue differs: {changed}')
+        breaks = sum(item['text'].count('\n') for item in poems)
+        stanzas = sum(bool(re.search(r'\n[^\S\n]*\n', item['text'])) for item in poems)
+        print(f'All fields match for {len(poems)} publications; {breaks} source breaks; {stanzas} works with blank-line spacing.')
+    else:
+        target.write_text(json.dumps(poems, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     print(f'{len(poems)} works in {len(pages)} pages: {Counter(p["category"] for p in poems)}')
 
 

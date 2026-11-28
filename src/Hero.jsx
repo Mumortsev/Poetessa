@@ -1,44 +1,73 @@
 import { useEffect, useRef } from 'react'
-import gsap from 'gsap'
-import widePhoto from '../file_00000000b7548210961ace7936a69a9e~2.jpg'
+import { BASE, LIBRARY, href } from './routes'
 
-const portrait = `${import.meta.env.BASE_URL}images/portrait.webp`
+export const portraitMedia = '(max-aspect-ratio: 4/5)'
+const landscapeMedia = '(aspect-ratio > 4/5)'
+const asset = (name) => `${BASE}images/${name}`
+
+export function imageSet(view, type) {
+  const widths = view === 'portrait' ? [480, 768, 1086] : [768, 1200, 1536]
+  return widths.map((width) => {
+    const name = width === 1086 ? view : `${view}-${width}`
+    return `${asset(`${name}.${type}`)} ${width}w`
+  }).join(', ')
+}
 
 export function Portrait({ hero = false, landscape = false }) {
-  if (landscape) return <img src={widePhoto} alt="Анжела Федоренко на террасе" width="1536" height="864" loading="lazy" />
-  if (!hero) return <img src={portrait} alt="Анжела Федоренко" width="1086" height="1448" loading="lazy" />
+  const view = hero || landscape ? 'landscape' : 'portrait'
+  const sizes = hero ? '100vw' : view === 'landscape' ? '(min-width: 820px) 48vw, 92vw' : '(min-width: 820px) 512px, 92vw'
+
   return (
-    <picture className="hero__picture">
-      <source media="(max-width: 700px), (max-aspect-ratio: 4/5)" srcSet={portrait} width="1086" height="1448" />
-      <img src={widePhoto} alt="Анжела Федоренко" width="1536" height="864" fetchPriority="high" />
+    <picture className={hero ? 'hero__picture' : undefined}>
+      {hero && ['avif', 'webp'].map((type) => (
+        <source key={type} media={portraitMedia} type={`image/${type}`}
+          srcSet={imageSet('portrait', type)} sizes="100vw" width="1086" height="1448" />
+      ))}
+      <source media={hero ? landscapeMedia : undefined} type="image/avif" srcSet={imageSet(view, 'avif')} sizes={sizes} />
+      <img src={asset(view === 'landscape' ? 'landscape-1200.webp' : 'portrait.webp')}
+        srcSet={imageSet(view, 'webp')} sizes={sizes}
+        alt={landscape ? 'Анжела Федоренко на террасе' : 'Анжела Федоренко'}
+        width={view === 'landscape' ? '1536' : '1086'} height={view === 'landscape' ? '864' : '1448'}
+        fetchPriority={hero ? 'high' : undefined} loading={hero ? undefined : 'lazy'} decoding={hero ? undefined : 'async'} />
     </picture>
   )
 }
 
-export default function Hero({ ready, instant, navigate }) {
+export default function Hero({ instant = false, navigate }) {
   const hero = useRef(null)
 
   useEffect(() => {
-    if (!ready || instant || !matchMedia('(hover: hover) and (pointer: fine)').matches
+    if (instant || !matchMedia('(hover: hover) and (pointer: fine) and (min-width: 821px)').matches
       || navigator.connection?.saveData || (navigator.hardwareConcurrency || 4) < 4) return
     const element = hero.current
     const picture = element.querySelector('.hero__picture')
-    const translateX = gsap.quickTo(picture, 'x', { duration: 0.85, ease: 'power3.out' })
-    const translateY = gsap.quickTo(picture, 'y', { duration: 0.85, ease: 'power3.out' })
-    const move = (event) => {
-      const bounds = element.getBoundingClientRect()
-      translateX((event.clientX - bounds.left - bounds.width / 2) / bounds.width * 13)
-      translateY((event.clientY - bounds.top - bounds.height / 2) / bounds.height * 9)
+    let bounds
+    let frame = 0
+    const measure = () => { bounds = element.getBoundingClientRect() }
+    const move = ({ clientX, clientY }) => {
+      if (frame) cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const x = (clientX - bounds.left - bounds.width / 2) / bounds.width * 12
+        const y = (clientY - bounds.top - bounds.height / 2) / bounds.height * 8
+        picture.style.transform = `translate3d(${x}px, ${y}px, 0)`
+      })
     }
-    const reset = () => { translateX(0); translateY(0) }
-    element.addEventListener('pointermove', move)
+    const reset = () => {
+      cancelAnimationFrame(frame)
+      picture.style.transform = ''
+    }
+    const resize = new ResizeObserver(measure)
+    resize.observe(element)
+    measure()
+    element.addEventListener('pointermove', move, { passive: true })
     element.addEventListener('pointerleave', reset)
     return () => {
+      resize.disconnect()
       element.removeEventListener('pointermove', move)
       element.removeEventListener('pointerleave', reset)
-      gsap.killTweensOf(picture)
+      reset()
     }
-  }, [ready, instant])
+  }, [instant])
 
   return (
     <main id="content" ref={hero} className="hero">
@@ -50,7 +79,7 @@ export default function Hero({ ready, instant, navigate }) {
         </h1>
         <div className="hero__folio" data-hero-interface>
           <p className="hero__kicker">Портрет между строк</p>
-          <a className="hero__action" href="#/library" onClick={navigate('#/library')}>Читать стихи</a>
+          <a className="hero__action" href={href(LIBRARY)} onClick={navigate?.(LIBRARY)}>Читать стихи</a>
         </div>
       </div>
     </main>

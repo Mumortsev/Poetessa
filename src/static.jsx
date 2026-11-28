@@ -1,0 +1,68 @@
+import { Suspense } from 'react'
+import Hero, { imageSet, portraitMedia } from './Hero'
+import Verse from './Verse'
+import Library from './Library'
+import { About, SiteFooter, SiteHeader } from './Site'
+import { dateTime, defaultFilters, indexCatalogue, PAGE_SIZE } from './catalogue'
+import { ABOUT, LIBRARY, href, poemPath } from './routes'
+
+export { imageSet, portraitMedia }
+
+export function StaticHome() {
+  return (
+    <div className="site site--hero">
+      <SiteHeader home />
+      <Hero />
+      <Suspense fallback={null} />
+      <div className="kinetic" aria-hidden="true" />
+      <div className="sr-only" role="status"></div>
+    </div>
+  )
+}
+
+export function StaticPage({ path, poem, poems }) {
+  const library = path === LIBRARY
+  const about = path === ABOUT
+  const catalogue = library ? indexCatalogue(poems) : []
+  return (
+    <div className="site">
+      <SiteHeader library={library || Boolean(poem)} about={about} />
+      {about && <About />}
+      {poem && (
+        <main id="content" className="interior reader">
+          <div className="reader__return"><a className="text-button" href={href(LIBRARY)}>К библиотеке</a></div>
+          <article className="reading-page">
+            <header className="reading-page__heading">
+              <div className="reading-page__folio">
+                <p className="eyebrow">{poem.category}</p>
+                <time dateTime={dateTime(poem)}>{poem.date}</time>
+              </div>
+              <h1>{poem.title}</h1>
+            </header>
+            <div className="reading-tools" aria-hidden="true">
+              <div className="font-size">
+                <span className="icon-button">А−</span><output>24</output><span className="icon-button">А+</span>
+              </div>
+            </div>
+            <Verse text={poem.text} />
+            <a className="text-button" href={poem.source}>Оригинал на Стихи.ру</a>
+          </article>
+        </main>
+      )}
+      {library && (
+        <>
+          <Library poems={catalogue} results={catalogue} favorites={[]} filters={defaultFilters} limit={PAGE_SIZE}
+            navigate={() => undefined} />
+          <noscript>
+            <ul className="interior static-index">
+              {poems.slice(PAGE_SIZE).map((item) => <li key={item.id}>
+                <a className="text-button" href={href(poemPath(item.id))}>{item.title} · {item.date}</a>
+              </li>)}
+            </ul>
+          </noscript>
+        </>
+      )}
+      <SiteFooter />
+    </div>
+  )
+}

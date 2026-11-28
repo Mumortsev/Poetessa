@@ -1,229 +1,360 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { createRoot } from 'react-dom/client'
+import { Component, lazy, startTransition, Suspense, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createRoot, hydrateRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
-import gsap from 'gsap'
-import Hero, { Portrait } from './Hero'
-import Signature from './Signature'
-import Library from './Library'
-import Reader from './Reader'
-import { playIntro } from './motion'
-import { captureCover, clearKinetic, kineticTransition } from './kinetic'
+import Hero from './Hero'
+import { About, SiteFooter, SiteHeader } from './Site'
+import { PAGE_SIZE, defaultFilters, indexCatalogue, selectPoems } from './catalogue'
+import { ABOUT, BASE, HOME, LIBRARY, currentPath, getPoemId, href } from './routes'
 import './fonts.css'
 import './styles.css'
 
-const PROFILE = 'https://stihi.ru/avtor/anzhela25'
-const HOME = '#/'
-const LIBRARY = '#/library'
-const ABOUT = '#/about'
-const POEM_PATH = '#/poem/'
+const loadLibrary = () => import('./Library')
+const loadReader = () => import('./Reader')
+const loadMotion = () => import('./kinetic')
+const Library = lazy(loadLibrary)
+const Reader = lazy(loadReader)
 const motionQuery = matchMedia('(prefers-reduced-motion: reduce)')
+const lite = Boolean(navigator.connection?.saveData || (navigator.deviceMemory || 8) < 4
+  || (navigator.hardwareConcurrency || 8) < 4)
+const LIST_SESSION = 'poetessa-library'
+const emptyCatalogue = []
+const publishedPage = document.getElementById('published-poem')
+const inlinePoem = publishedPage ? JSON.parse(publishedPage.textContent) : null
 
-function currentPath() {
-  return location.hash.startsWith('#/') ? location.hash : HOME
+function read(storage, key, fallback) {
+  try { return JSON.parse(window[storage].getItem(key)) ?? fallback } catch { return fallback }
+}
+
+function store(storage, key, value) {
+  try { window[storage].setItem(key, JSON.stringify(value)) } catch { /* Browser storage can be unavailable. */ }
 }
 
 function useStoredValue(key, fallback) {
-  const [value, setValue] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem(key)) ?? fallback
-    } catch {
-      return fallback
-    }
-  })
-  useEffect(() => {
-    try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* Storage can be blocked by the browser. */ }
-  }, [key, value])
+  const [value, setValue] = useState(() => read('localStorage', key, fallback))
+  useEffect(() => store('localStorage', key, value), [key, value])
   return [value, setValue]
 }
 
-function About() {
+function ClientPageReady({ onReady, preserve = false }) {
+  useLayoutEffect(() => {
+    if (!preserve) document.getElementById('static-page')?.remove()
+    document.getElementById('root').hidden = false
+    onReady?.()
+  })
+  return null
+}
+
+class ViewBoundary extends Component {
+  state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children
+    return <><CatalogueError retry={() => window.location.reload()} /><ClientPageReady preserve /></>
+  }
+}
+
+function CatalogueError({ retry }) {
   return (
-    <main id="content" className="interior about">
-      <div className="about__text">
-        <p className="eyebrow">Об авторе</p>
-        <h1 tabIndex="-1">Анжела<br />Федоренко</h1>
-        <p>Автор стихотворений о любви, отношениях и внутренней жизни. На её странице на Стихи.ру опубликованы любовная и философская лирика.</p>
-        <a className="text-button" href={PROFILE} target="_blank" rel="noreferrer">Страница автора на Стихи.ру</a>
-      </div>
-      <figure className="about__portrait"><Portrait /></figure>
-      <figure className="about__landscape"><Portrait landscape /></figure>
+    <main id="content" className="interior message">
+      <h1 tabIndex="-1">Библиотека не загрузилась</h1>
+      <button className="outline-button" onClick={retry}>Повторить</button>
     </main>
   )
 }
 
+function Pending() {
+  return <main id="content" className="interior message"><p role="status">Загрузка стихотворений…</p></main>
+}
+
 function App() {
   const [path, setPath] = useState(currentPath)
-  const [reduced, setReduced] = useState(motionQuery.matches)
-  const [intro, setIntro] = useState(() => currentPath() === HOME && !motionQuery.matches)
+  const [systemReduced, setSystemReduced] = useState(false)
+  const [motionOff, setMotionOff] = useState(false)
   const [favorites, setFavorites] = useStoredValue('poetessa-favorites', [])
-  const [reading, setReading] = useStoredValue('poetessa-reading', { size: 24, still: false })
-  const [filters, setFilters] = useState({ query: '', category: '', order: 'newest', savedOnly: false })
+  const [reading, setReading] = useStoredValue('poetessa-reading', { size: 24 })
+  const [initialContext] = useState(() => read('sessionStorage', LIST_SESSION, {}))
+  const [filters, setFilterState] = useState(() => ({ ...defaultFilters, ...initialContext.filters }))
+  const [limit, setLimit] = useState(initialContext.limit || PAGE_SIZE)
+  const [feedback, setFeedback] = useState('')
   const [kinetic, setKinetic] = useState(false)
   const [poems, setPoems] = useState(null)
   const [loadError, setLoadError] = useState(false)
-  const root = useRef(null)
-  const curtain = useRef(null)
-  const activeTransition = useRef(null)
+  const stage = useRef(null)
+  const active = useRef(null)
   const pathRef = useRef(path)
-  const initialPath = useRef(path)
-  const libraryScroll = useRef(0)
+  const navigation = useRef({ path, restore: true, entered: false })
+  const context = useRef({ scroll: 0, selection: [], ...initialContext })
   const libraryCover = useRef(null)
-  const viewed = useRef(false)
+  const catalogueRequest = useRef(null)
   const home = path === HOME
   const about = path === ABOUT
   const library = path === LIBRARY
-  const poemId = path.startsWith(POEM_PATH) ? path.slice(POEM_PATH.length) : null
+  const poemId = getPoemId(path)
+  const disabledMotion = motionOff || systemReduced
+  const disabledRef = useRef(disabledMotion)
+  disabledRef.current = disabledMotion
+
+  const catalogue = poems || emptyCatalogue
+  const query = useDeferredValue(filters.query)
+  const { category, order, savedOnly } = filters
+  const results = useMemo(() => selectPoems(catalogue, { query, category, order, savedOnly }, favorites),
+    [catalogue, query, category, order, savedOnly, favorites])
+  const byId = useMemo(() => new Map(catalogue.map((poem) => [poem.id, poem])), [catalogue])
+  const poem = byId.get(poemId) || (inlinePoem?.id === poemId ? inlinePoem : null)
+  const selection = context.current.selection.includes(poemId) ? context.current.selection : catalogue.map((item) => item.id)
+  const number = selection.indexOf(poemId)
+  const persist = () => store('sessionStorage', LIST_SESSION, { ...context.current, filters, limit })
 
   useEffect(() => {
-    const onChange = (event) => {
-      setReduced(event.matches)
-      if (event.matches) {
-        setIntro(false)
-        activeTransition.current?.progress(1)
-      }
-    }
-    motionQuery.addEventListener('change', onChange)
-    return () => motionQuery.removeEventListener('change', onChange)
+    const storedMotion = read('localStorage', 'poetessa-motion', Boolean(read('localStorage', 'poetessa-reading', {}).still))
+    setMotionOff(storedMotion)
+    setSystemReduced(motionQuery.matches)
+    const change = (event) => setSystemReduced(event.matches)
+    motionQuery.addEventListener('change', change)
+    return () => motionQuery.removeEventListener('change', change)
   }, [])
 
-  useLayoutEffect(() => {
-    if (!intro || !home || reduced) return
-    const context = gsap.context(() => playIntro(root.current, () => setIntro(false)), root.current)
-    return () => context.revert()
-  }, [home, intro, reduced])
+  useEffect(() => {
+    if (disabledMotion) queueMicrotask(() => active.current?.finish())
+  }, [disabledMotion])
+
+  useEffect(() => {
+    if (!feedback) return
+    const timer = setTimeout(() => setFeedback(''), 2600)
+    return () => clearTimeout(timer)
+  }, [feedback])
 
   function openCatalogue() {
+    if (catalogueRequest.current) return catalogueRequest.current
     setLoadError(false)
-    return import('./data/poems.json')
-      .then(({ default: items }) => setPoems(items))
+    const location = import.meta.env.DEV ? `${BASE}src/data/poems.json` : `${BASE}data/poems.json`
+    const request = fetch(location, { priority: poem ? 'low' : 'auto' })
+      .then((response) => {
+        if (!response.ok) throw new Error('Catalogue unavailable')
+        return response.json()
+      })
+      .then((items) => setPoems(indexCatalogue(items)))
       .catch(() => setLoadError(true))
+      .finally(() => { catalogueRequest.current = null })
+    catalogueRequest.current = request
+    return request
   }
 
   useEffect(() => {
     if ((library || poemId) && !poems && !loadError) openCatalogue()
   }, [library, poemId, poems, loadError])
 
-  function changePath(next, push, clickedCover) {
-    const previous = pathRef.current
-    if (previous === next || (push && activeTransition.current)) return
-    if (activeTransition.current) {
-      activeTransition.current.kill()
-      activeTransition.current = null
-      clearKinetic(curtain.current)
-      setKinetic(false)
+  useEffect(() => {
+    if (disabledMotion || !poems || (!library && !poemId)) return
+    const preload = () => {
+      loadMotion().catch(() => {})
+      import('./characters').catch(() => {})
     }
-    const opening = previous === LIBRARY && next.startsWith(POEM_PATH)
-    const returning = previous.startsWith(POEM_PATH) && next === LIBRARY
-    if (previous === LIBRARY) {
-      libraryScroll.current = window.scrollY
-      if (opening) {
-        const poem = next.slice(POEM_PATH.length)
-        libraryCover.current = captureCover(clickedCover || document.querySelector(`.cover[data-poem="${CSS.escape(poem)}"]`))
-      }
+    if (typeof requestIdleCallback === 'function') {
+      const callback = requestIdleCallback(preload, { timeout: 1400 })
+      return () => cancelIdleCallback(callback)
     }
-    const apply = () => {
-      if (push && currentPath() !== next) history.pushState(null, '', next)
-      pathRef.current = next
-      setPath(next)
-      setIntro(false)
-    }
-    if (next === LIBRARY && previous !== LIBRARY && !returning) {
-      libraryScroll.current = 0
-      libraryCover.current = null
-    }
-    if (next === LIBRARY && !poems && !loadError) openCatalogue()
-    const origin = (opening || returning) && libraryCover.current
-    if (origin && !reduced && !intro) {
-      setKinetic(true)
-      activeTransition.current = kineticTransition(curtain.current, origin, opening, () => flushSync(apply), () => {
-        activeTransition.current = null
-        setKinetic(false)
-      })
-    } else {
-      apply()
+    const timer = setTimeout(preload, 400)
+    return () => clearTimeout(timer)
+  }, [library, poemId, poems, disabledMotion])
+
+  function updateScroll() {
+    const page = pathRef.current
+    if (page === LIBRARY) context.current.scroll = window.scrollY
+    if (getPoemId(page)) {
+      context.current.readingPositions = { ...context.current.readingPositions, [page]: window.scrollY }
     }
   }
 
   useEffect(() => {
+    persist()
+    const save = () => { updateScroll(); persist() }
+    window.addEventListener('pagehide', save)
+    return () => window.removeEventListener('pagehide', save)
+  }, [filters, limit, path])
+
+  function changePath(next, push, anchor) {
+    const previous = pathRef.current
+    if (active.current && (push || active.current.to === next)) return
+    if (active.current) {
+      active.current.cancel()
+      active.current = null
+      setKinetic(false)
+    }
+    if (previous === next) return
+    const departingPoem = getPoemId(previous)
+    const incomingPoem = getPoemId(next)
+    const returning = Boolean(departingPoem && next === LIBRARY)
+    const isOpening = Boolean(incomingPoem && byId.has(incomingPoem))
+    const clickedCover = anchor?.closest('.cover')
+    updateScroll()
+    if (previous === LIBRARY && incomingPoem) {
+      context.current.selection = results.map((item) => item.id)
+      context.current.anchor = clickedCover?.dataset.poem || incomingPoem
+      libraryCover.current = null
+    }
+    const restoredPoemScroll = !push ? context.current.readingPositions?.[next] || 0 : 0
+    persist()
+    if (next === LIBRARY && !poems && !loadError) openCatalogue()
+
+    let applied = false
+    const apply = () => {
+      if (applied) return
+      applied = true
+      if (push && currentPath() !== next) history.pushState(null, '', href(next))
+      pathRef.current = next
+      navigation.current = { path: next, restore: true, entered: true, poemScroll: restoredPoemScroll }
+      setPath(next)
+    }
+    if (disabledMotion || (!isOpening && !(returning && libraryCover.current))) {
+      apply()
+      return
+    }
+
+    let module
+    let timeline
+    let deadline
+    const ticket = {
+      to: next,
+      finish() {
+        ticket.cancel()
+        active.current = null
+        flushSync(apply)
+        setKinetic(false)
+      },
+      cancel() {
+        clearTimeout(deadline)
+        timeline?.kill()
+        if (module && stage.current) module.clearKinetic(stage.current)
+      },
+    }
+    active.current = ticket
+    if (isOpening) import('./characters').catch(() => {})
+    const view = isOpening ? loadReader() : loadLibrary()
+    Promise.all([loadMotion(), view]).then(([motion]) => {
+      if (active.current !== ticket) return
+      module = motion
+      if (disabledRef.current || document.hidden) return ticket.finish()
+      const origin = returning ? libraryCover.current
+        : motion.captureCover(clickedCover) || motion.coverFromPoem(byId.get(incomingPoem), anchor)
+      if (previous === LIBRARY && origin.visible) libraryCover.current = origin
+      setKinetic(true)
+      timeline = motion.kineticTransition(stage.current, origin, !returning, () => startTransition(apply), () => {
+        clearTimeout(deadline)
+        active.current = null
+        setKinetic(false)
+      }, lite)
+      clearTimeout(deadline)
+      deadline = setTimeout(ticket.finish, 2300)
+    }).catch(() => {
+      if (active.current === ticket) ticket.finish()
+    })
+    deadline = setTimeout(ticket.finish, 850)
+  }
+
+  useEffect(() => {
     const sync = () => changePath(currentPath(), false)
+    window.addEventListener('popstate', sync)
     window.addEventListener('hashchange', sync)
-    const restoration = history.scrollRestoration
-    history.scrollRestoration = 'manual'
     return () => {
+      window.removeEventListener('popstate', sync)
       window.removeEventListener('hashchange', sync)
-      history.scrollRestoration = restoration
     }
   })
 
-  useLayoutEffect(() => {
-    if (path === initialPath.current && !viewed.current) return
-    viewed.current = true
-    if ((library || poemId) && !poems && !loadError) return
-    window.scrollTo(0, library ? libraryScroll.current : 0)
-    const origin = library && libraryCover.current
-    const focus = origin?.visible && document.querySelector(`.cover[data-poem="${CSS.escape(origin.id)}"] a`)
-    ;(focus || document.querySelector('main h1'))?.focus({ preventScroll: true })
-  }, [path, library, poemId, poems, loadError])
+  useEffect(() => {
+    const restoration = history.scrollRestoration
+    history.scrollRestoration = 'manual'
+    const settle = () => { if (document.hidden) active.current?.finish() }
+    document.addEventListener('visibilitychange', settle)
+    return () => {
+      history.scrollRestoration = restoration
+      document.removeEventListener('visibilitychange', settle)
+      active.current?.cancel()
+    }
+  }, [])
+
+  function restoreViewport() {
+    const target = navigation.current
+    if (!target.restore || target.path !== path) return
+    target.restore = false
+    const y = library ? context.current.scroll : target.poemScroll
+      ?? context.current.readingPositions?.[path]
+    window.scrollTo(0, y || 0)
+    const anchor = library && context.current.anchor
+    const focus = anchor && document.querySelector(`.cover[data-poem="${CSS.escape(anchor)}"] a`)
+    if (path !== HOME) (focus || document.querySelector('main h1'))?.focus({ preventScroll: true })
+  }
 
   function navigate(next) {
     return (event) => {
       if (event && (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return
       event?.preventDefault()
-      changePath(next, true, event?.currentTarget.closest('.cover'))
+      changePath(next, true, event?.currentTarget)
     }
   }
 
-  function toggleFavorite(id) {
-    setFavorites((previous) => previous.includes(id) ? previous.filter((item) => item !== id) : [...previous, id])
+  function toggleFavorite(item) {
+    const saved = favorites.includes(item.id)
+    setFavorites((previous) => saved ? previous.filter((id) => id !== item.id) : [...new Set([...previous, item.id])])
+    setFeedback(saved ? `«${item.title}» убрано из избранного` : `«${item.title}» в избранном`)
   }
 
-  const poemIndex = poemId && poems ? poems.findIndex(({ id }) => id === poemId) : -1
-  const poem = poems?.[poemIndex]
+  function toggleMotion() {
+    const value = !motionOff
+    store('localStorage', 'poetessa-motion', value)
+    setMotionOff(value)
+    document.documentElement.dataset.motion = value ? 'off' : 'on'
+    setFeedback(value ? 'Анимация отключена' : systemReduced ? 'Действует настройка устройства «Уменьшить движение»' : 'Анимация включена')
+  }
+
   useEffect(() => {
-    document.title = poem ? `${poem.title} — Анжела Федоренко`
+    document.title = poem ? `${poem.title}${poem.sharedTitle ? ` · ${poem.date}` : ''} — Анжела Федоренко`
       : library ? 'Библиотека — География чувств'
       : about ? 'Об авторе — География чувств' : 'География чувств — Анжела Федоренко'
-  }, [poem, library, about])
+    document.querySelector('link[rel="canonical"]')?.setAttribute('href', new URL(href(path), location.origin).href)
+  }, [poem, path, library, about])
 
   return (
-    <div ref={root} className={`site${home ? ' site--hero' : ''}${intro ? ' is-intro' : ''}`}>
-      <header className="site-header">
-        <a href={HOME} onClick={navigate(HOME)} className="brand" aria-label="Анжела Федоренко — главная"><Signature /></a>
-        <nav className="site-nav" aria-label="Основная навигация" data-hero-interface={home ? '' : undefined}>
-          <a href={LIBRARY} onClick={navigate(LIBRARY)} aria-current={library || poemId ? 'page' : undefined}>Стихи</a>
-          <a href={ABOUT} onClick={navigate(ABOUT)} aria-current={about ? 'page' : undefined}>Об авторе</a>
-        </nav>
-      </header>
-      {home && <Hero ready={!intro} instant={reduced} navigate={navigate} />}
-      {about && <About />}
-      {library && poems && <Library {...{ poems, favorites, filters, setFilters, toggleFavorite, navigate }} />}
-      {poem && (
-        <Reader key={poem.id} poem={poem} previous={poems[poemIndex - 1]} next={poems[poemIndex + 1]}
-          saved={favorites.includes(poem.id)} toggleFavorite={() => toggleFavorite(poem.id)} reading={reading}
-          setReading={setReading} animate={!reduced && !reading.still} kinetic={kinetic} navigate={navigate} />
-      )}
-      {(library || poemId) && !poems && (
-        <main id="content" className="interior message">
-          <h1 tabIndex="-1">{loadError ? 'Библиотека не загрузилась' : 'Библиотека'}</h1>
-          {loadError ? <button className="outline-button" onClick={openCatalogue}>Повторить</button> : <p role="status">Загрузка стихотворений…</p>}
-        </main>
-      )}
+    <div className={`site${home ? ' site--hero' : ''}`}>
+      <SiteHeader {...{ home, about, navigate, motionOff, toggleMotion }} library={library || Boolean(poemId)} />
+      {home && <><Hero instant={disabledMotion} navigate={navigate} /><ClientPageReady onReady={restoreViewport} /></>}
+      {about && <><About /><ClientPageReady onReady={restoreViewport} /></>}
+      <ViewBoundary key={path}><Suspense fallback={<Pending />}>
+        {library && poems && <><Library poems={poems} {...{ results, favorites, filters, limit, toggleFavorite, navigate }}
+          setFilters={(value) => { setFilterState(value); setLimit(PAGE_SIZE); context.current.scroll = 0; context.current.anchor = null }}
+          showMore={() => setLimit((current) => current + PAGE_SIZE)} /><ClientPageReady onReady={restoreViewport} /></>}
+        {poem && <><Reader key={poem.id} poem={poem} previous={byId.get(selection[number - 1])} next={byId.get(selection[number + 1])}
+          saved={favorites.includes(poem.id)} {...{ lite, reading, setReading, kinetic, navigate, toggleFavorite }}
+          animate={!disabledMotion && navigation.current.entered} /><ClientPageReady onReady={restoreViewport} /></>}
+      </Suspense></ViewBoundary>
+      {(library || (poemId && !poem)) && !poems && (loadError
+        ? <><CatalogueError retry={openCatalogue} /><ClientPageReady /></>
+        : <Pending />)}
       {!home && !about && !library && !(poemId && !poems) && !poem && (
         <main id="content" className="interior message">
           <h1 tabIndex="-1">Страница не найдена</h1>
-          <a className="outline-button" href={LIBRARY} onClick={navigate(LIBRARY)}>В библиотеку</a>
+          <a className="outline-button" href={href(LIBRARY)} onClick={navigate(LIBRARY)}>В библиотеку</a>
+          <ClientPageReady onReady={restoreViewport} />
         </main>
       )}
-      {!home && (
-        <footer className="site-footer">
-          <span>© Анжела Федоренко</span>
-          <a href={PROFILE} target="_blank" rel="noreferrer">Стихи.ру</a>
-        </footer>
-      )}
-      <div className="kinetic" ref={curtain} aria-hidden="true" />
-      {intro && <div className="intro" aria-hidden="true"><div className="intro__autograph"><Signature writing /></div></div>}
+      {poem && loadError && <div className="interior catalogue-retry">
+        <p role="status">Стихотворение доступно. Остальная библиотека не загрузилась.</p>
+        <button className="text-button" onClick={openCatalogue}>Повторить</button>
+      </div>}
+      {!home && <SiteFooter motionOff={disabledMotion} withTop />}
+      <div className="kinetic" ref={stage} aria-hidden="true" />
+      <div className={feedback ? 'site-feedback' : 'sr-only'} role="status">{feedback}</div>
     </div>
   )
 }
 
-createRoot(document.getElementById('root')).render(<App />)
+const mount = document.getElementById('root')
+const initial = currentPath()
+if (location.hash.startsWith('#/')) history.replaceState(null, '', href(initial))
+if (mount.dataset.page === 'home' && initial === HOME) hydrateRoot(mount, <App />)
+else createRoot(mount).render(<App />)
