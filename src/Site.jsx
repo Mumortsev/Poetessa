@@ -3,6 +3,16 @@ import { ABOUT, HOME, LIBRARY, PROFILE, href } from './routes'
 
 const INSTAGRAM = 'https://www.instagram.com/anzhe_la_la?gwpx=bGYxY293bDMzeWJm'
 
+function InstagramIcon() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+      <rect x="3" y="3" width="18" height="18" rx="5" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="17.5" cy="6.5" r=".7" fill="currentColor" />
+    </svg>
+  )
+}
+
 export function SiteHeader({ home, library, navigate, motionOff = false, toggleMotion, themeMode = 'system', changeTheme }) {
   function closeMenu(event) {
     event.currentTarget.closest('details').open = false
@@ -24,7 +34,7 @@ export function SiteHeader({ home, library, navigate, motionOff = false, toggleM
       <a href={href(HOME)} onClick={navigate?.(HOME)} className="brand" aria-label="Анжела Федоренко — главная"><Signature /></a>
       <div className="header-actions">
         <a className="header-instagram" href={INSTAGRAM} target="_blank" rel="noreferrer" aria-label="Instagram Анжелы Федоренко">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".7" fill="currentColor"/></svg>
+          <InstagramIcon />
         </a>
         <details className="compact-nav" onKeyDown={(event) => {
           if (event.key === 'Escape' && event.currentTarget.open) {
@@ -33,7 +43,7 @@ export function SiteHeader({ home, library, navigate, motionOff = false, toggleM
           }
         }}>
           <summary className="icon-button" aria-label="Меню сайта">
-            <svg aria-hidden="true" width="26" height="26" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.4">
+            <svg aria-hidden="true" width="26" height="26" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.8">
               <path d="M3 7h16M3 11h16M3 15h16" />
             </svg>
           </summary>
@@ -79,7 +89,6 @@ export function About({ embedded = false }) {
         <Heading tabIndex="-1">Анжела<br />Федоренко</Heading>
         <p>Автор стихотворений о любви, отношениях и внутренней жизни. На её странице на Стихи.ру опубликованы любовная и философская лирика.</p>
         <p>В «Географии чувств» собраны стихи о близости, воспоминаниях и тех переживаниях, для которых порой трудно найти слова. Здесь каждая строка приглашает остановиться и прислушаться к себе.</p>
-        <a className="text-button" href={PROFILE} target="_blank" rel="noreferrer">Страница автора на Стихи.ру</a>
       </div>
     </Tag>
   )
@@ -94,7 +103,9 @@ export function SiteFooter({ motionOff, withTop = false }) {
         document.querySelector('.brand')?.focus({ preventScroll: true })
       }}>Наверх</button>}
       <a href={PROFILE} target="_blank" rel="noreferrer">Стихи.ру</a>
-      <a href={INSTAGRAM} target="_blank" rel="noreferrer">Instagram</a>
+      <a className="footer-instagram" href={INSTAGRAM} target="_blank" rel="noreferrer" aria-label="Instagram Анжелы Федоренко">
+        <InstagramIcon />
+      </a>
     </footer>
   )
 }

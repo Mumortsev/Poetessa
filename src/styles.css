@@ -678,6 +678,13 @@ html[data-motion=off] .character-overlay { display: none; }
 /* Navigation and the landing-page editorial sections */
 .header-actions { display: flex; align-items: center; gap: .5rem; }
 .header-instagram { display: grid; place-items: center; width: 44px; height: 44px; color: inherit; }
+.site--hero .header-instagram,
+.site--hero .compact-nav > summary {
+  color: var(--ivory);
+  background: #322d29;
+}
+.site--hero .compact-nav > summary:hover { background: #4b4540; }
+.footer-instagram { justify-content: center; min-width: 44px; }
 .compact-nav { display: block; }
 .compact-nav .menu-panel {
   position: absolute;
