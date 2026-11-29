@@ -58,8 +58,9 @@ h1:focus { outline: none; }
   font: 400 min(10.6cqw, 1.5rem)/3.68 'Ekaterina Velikaya Two', cursive;
   white-space: nowrap;
   text-indent: .012em;
+  -webkit-text-stroke: .025em;
 }
-.site--hero .signature { text-shadow: 0 1px 5px #211a18c4; }
+.site--hero .signature { text-shadow: 0 1px 4px #211a18, 0 0 8px #211a18; }
 .site-nav, .desktop-nav { display: flex; align-items: center; }
 .site-nav { gap: clamp(.1rem, 1vw, 1rem); }
 .desktop-nav { gap: clamp(.625rem, 2.8vw, 2.25rem); margin-inline-end: clamp(.125rem, 1vw, 1rem); }
@@ -646,7 +647,7 @@ html[data-motion=off] .character-overlay { display: none; }
     font-size: 13.45cqw;
     transform: scaleX(.8);
     transform-origin: left center;
-    -webkit-text-stroke: .012em;
+    -webkit-text-stroke: .025em;
   }
 }
 @media (max-width: 760px) and (min-aspect-ratio: 4/5) {
