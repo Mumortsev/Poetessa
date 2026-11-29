@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import Signature from './Signature'
 import { ABOUT, HOME, LIBRARY, PROFILE, href } from './routes'
 
@@ -14,13 +15,46 @@ function InstagramIcon() {
 }
 
 export function SiteHeader({ home, library, navigate, motionOff = false, toggleMotion, themeMode = 'system', changeTheme }) {
-  function closeMenu(event) {
-    event.currentTarget.closest('details').open = false
+  const menu = useRef(null)
+  const opener = useRef(null)
+  const closeTimer = useRef(null)
+  const restoreFocus = useRef(true)
+  const [closing, setClosing] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+
+  useEffect(() => () => {
+    clearTimeout(closeTimer.current)
+    document.body.style.overflow = ''
+  }, [])
+
+  function openMenu() {
+    restoreFocus.current = true
+    setClosing(false)
+    menu.current.showModal()
+    setMenuOpen(true)
+    document.body.style.overflow = 'hidden'
+  }
+
+  function closeMenu(instant = false) {
+    if (!menu.current?.open || closeTimer.current) return
+    if (instant) restoreFocus.current = false
+    const reduced = motionOff || matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (instant || reduced) {
+      document.body.style.overflow = ''
+      menu.current.close()
+      return
+    }
+    setClosing(true)
+    closeTimer.current = setTimeout(() => {
+      closeTimer.current = null
+      document.body.style.overflow = ''
+      menu.current?.close()
+    }, 320)
   }
 
   function section(id) {
     return (event) => {
-      closeMenu(event)
+      closeMenu(true)
       if (home) {
         event.preventDefault()
         history.pushState(null, '', `#${id}`)
@@ -36,21 +70,32 @@ export function SiteHeader({ home, library, navigate, motionOff = false, toggleM
         <a className="header-instagram" href={INSTAGRAM} target="_blank" rel="noreferrer" aria-label="Instagram Анжелы Федоренко">
           <InstagramIcon />
         </a>
-        <details className="compact-nav" onKeyDown={(event) => {
-          if (event.key === 'Escape' && event.currentTarget.open) {
-            event.currentTarget.open = false
-            event.currentTarget.querySelector('summary').focus()
-          }
-        }}>
-          <summary className="icon-button" aria-label="Меню сайта">
-            <svg aria-hidden="true" width="26" height="26" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.8">
-              <path d="M3 7h16M3 11h16M3 15h16" />
-            </svg>
-          </summary>
-          <div className="menu-panel">
-            <nav aria-label="Основная навигация">
+        <button ref={opener} className="icon-button menu-open" type="button" onClick={openMenu}
+          aria-label="Открыть меню" aria-haspopup="dialog" aria-expanded={menuOpen} aria-controls="site-menu">
+          <svg aria-hidden="true" width="26" height="26" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <path d="M3 7h16M3 11h16M3 15h16" />
+          </svg>
+        </button>
+        <dialog id="site-menu" ref={menu} className={`menu-dialog${closing ? ' menu-dialog--closing' : ''}`}
+          aria-label="Меню сайта" onCancel={(event) => { event.preventDefault(); closeMenu() }}
+          onClose={() => {
+            document.body.style.overflow = ''
+            setClosing(false)
+            setMenuOpen(false)
+            if (restoreFocus.current) opener.current?.focus({ preventScroll: true })
+          }}>
+          <div className="menu-shell">
+            <div className="menu-top">
+              <span className="menu-signature"><Signature /></span>
+              <button className="menu-close icon-button" type="button" aria-label="Закрыть меню" onClick={() => closeMenu()}>
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                  <path d="M5 5l14 14M19 5 5 19" />
+                </svg>
+              </button>
+            </div>
+            <nav className="menu-links" aria-label="Основная навигация">
               <a href={href(HOME)} onClick={(event) => {
-                closeMenu(event)
+                closeMenu(true)
                 if (home) {
                   event.preventDefault()
                   history.pushState(null, '', href(HOME))
@@ -60,20 +105,43 @@ export function SiteHeader({ home, library, navigate, motionOff = false, toggleM
               <a href={href(HOME) + '#mezhdu-strok'} onClick={section('mezhdu-strok')}>Между строк</a>
               <a href={href(HOME) + '#izbrannoe'} onClick={section('izbrannoe')}>Избранное</a>
               <a href={href(LIBRARY)} aria-current={library ? 'page' : undefined}
-                onClick={(event) => { closeMenu(event); navigate?.(LIBRARY)(event) }}>Библиотека</a>
+                onClick={(event) => { closeMenu(true); navigate?.(LIBRARY)(event) }}>Библиотека</a>
             </nav>
-            <label className="menu-theme">Тема
-              <select aria-label="Тема сайта" value={themeMode} onChange={(event) => changeTheme?.(event.target.value)}>
-                <option value="system">Системная</option>
-                <option value="light">Светлая</option>
-                <option value="dark">Тёмная</option>
-              </select>
-            </label>
-            <button className="text-button menu-motion" aria-pressed={motionOff} onClick={toggleMotion} type="button">
-              {motionOff ? 'Включить анимацию' : 'Отключить анимацию'}
-            </button>
+            <div className="menu-settings">
+              <fieldset className="theme-choice">
+                <legend>Тема</legend>
+                <div className="theme-choice__options">
+                  <label title="Системная тема">
+                    <input type="radio" name="theme" value="system" checked={themeMode === 'system'}
+                      onChange={() => changeTheme?.('system')} aria-label="Системная тема" />
+                    <span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="1"/><path d="M8 21h8m-4-4v4"/></svg></span>
+                  </label>
+                  <label title="Светлая тема">
+                    <input type="radio" name="theme" value="light" checked={themeMode === 'light'}
+                      onChange={() => changeTheme?.('light')} aria-label="Светлая тема" />
+                    <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg></span>
+                  </label>
+                  <label title="Тёмная тема">
+                    <input type="radio" name="theme" value="dark" checked={themeMode === 'dark'}
+                      onChange={() => changeTheme?.('dark')} aria-label="Тёмная тема" />
+                    <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15.5A8.4 8.4 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z"/></svg></span>
+                  </label>
+                </div>
+              </fieldset>
+              <div className="menu-motion-setting">
+                <span>Анимация</span>
+                <button className="menu-motion icon-button" aria-pressed={motionOff} onClick={toggleMotion} type="button"
+                  aria-label={motionOff ? 'Включить анимацию' : 'Отключить анимацию'}
+                  title={motionOff ? 'Включить анимацию' : 'Отключить анимацию'}>
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                    <path d="M3 17c3 0 4-10 7-10s3 8 6 8c2 0 3-2 5-5" />
+                    {motionOff && <path d="M4 4l16 16" />}
+                  </svg>
+                </button>
+              </div>
+            </div>
           </div>
-        </details>
+        </dialog>
       </div>
     </header>
   )
