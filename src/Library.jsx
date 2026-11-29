@@ -1,20 +1,8 @@
-import { memo, useMemo, useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import Bookmark from './Bookmark'
-import { coverGlyphs, dateTime, defaultFilters } from './catalogue'
-import { href, poemPath } from './routes'
-
-const CoverArt = memo(function CoverArt({ title }) {
-  const glyphs = coverGlyphs(title)
-  return (
-    <div className="cover-art" aria-hidden="true">
-      <div className="cover-art__type">
-        {Array.from({ length: 5 }, (_, index) => (
-          <div className="cover-art__line" key={index}>{glyphs} {glyphs} {glyphs} {glyphs}</div>
-        ))}
-      </div>
-    </div>
-  )
-})
+import Cover from './Cover'
+import { defaultFilters } from './catalogue'
+import { poemPath } from './routes'
 
 export default function Library({
   poems, results, favorites, toggleFavorite, filters, setFilters, limit, showMore, navigate,
@@ -47,7 +35,7 @@ export default function Library({
       <div className="editorial-heading">
         <div className="library-masthead">
           <p className="eyebrow">Собрание стихотворений</p>
-          <h1 tabIndex="-1">Библиотека</h1>
+          <h1 data-library-destination tabIndex="-1">Библиотека</h1>
         </div>
         <div className="editorial-heading__rule">
           <span role="status">{results.length === poems.length ? `${poems.length} произведений` : `${results.length} из ${poems.length} произведений`}</span>
@@ -84,29 +72,10 @@ export default function Library({
       {filtered && <button className="text-button library-reset" onClick={reset}>Сбросить фильтры</button>}
       {results.length ? (
         <ul className="cover-grid">
-          {results.slice(0, limit).map((poem) => {
-            const number = poem.number
-            const path = poemPath(poem.id)
-            const saved = favorites.includes(poem.id)
-            return (
-              <li className="cover" key={poem.id} data-poem={poem.id} data-cover-tone={(number - 1) % 6}
-                data-cover-layout={(number - 1) % 3}>
-                <a className="cover__link" href={href(path)} onClick={navigate(path)}>
-                  <CoverArt title={poem.title} />
-                  <span className="cover__serial">№ {String(number).padStart(3, '0')}</span>
-                  <h2 className="cover__title" style={{ '--title-word': poem.longest }}>{poem.title}</h2>
-                  <span className="cover__details">
-                    <span className="cover__genre">{poem.category}</span>
-                    <time className="cover__date" dateTime={dateTime(poem)}>{poem.date}</time>
-                  </span>
-                </a>
-                <button className="icon-button cover__save" aria-pressed={saved} title={saved ? 'Убрать из избранного' : 'В избранное'}
-                  aria-label={`Избранное: ${poem.title}`} onClick={() => toggleFavorite(poem)}>
-                  <Bookmark active={saved} />
-                </button>
-              </li>
-            )
-          })}
+          {results.slice(0, limit).map((poem) => (
+            <Cover key={poem.id} poem={poem} navigate={navigate} saved={favorites.includes(poem.id)}
+              toggleFavorite={toggleFavorite} />
+          ))}
         </ul>
       ) : (
         <p className="library-empty">{savedOnly && !favorites.length

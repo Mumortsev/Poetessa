@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import Hero from './Hero'
+import Home from './Home'
 import Verse from './Verse'
 import Library from './Library'
 import { About, SiteFooter, SiteHeader } from './Site'
@@ -12,8 +12,9 @@ export function StaticHome() {
   return (
     <div className="site site--hero">
       <SiteHeader />
-      <Hero />
+      <Home />
       <Suspense fallback={null} />
+      <SiteFooter withTop />
       <div className="kinetic" aria-hidden="true" />
       <div className="sr-only" role="status"></div>
     </div>

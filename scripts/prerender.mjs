@@ -97,7 +97,6 @@ try {
         '<link rel="preload" href="/Poetessa/fonts/literata-cyrillic.woff2" as="font" type="font/woff2" crossorigin>',
         ...viewPreloads('src/Reader.jsx'),
       ] : []),
-      ...(path === '/library/' ? viewPreloads('src/Library.jsx') : []),
     ].join('\n    ')
     const markup = isHome || isAbout
       ? `<div id="root" data-page="${isHome ? 'home' : 'about'}">${renderToString(createElement(isHome ? StaticHome : StaticAbout))}</div>`

@@ -1,7 +1,8 @@
 import { Component, lazy, startTransition, Suspense, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot, hydrateRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
-import Hero from './Hero'
+import Home, { featuredPoems } from './Home'
+import Library from './Library'
 import useTheme from './theme'
 import { About, SiteFooter, SiteHeader } from './Site'
 import { PAGE_SIZE, defaultFilters, indexCatalogue, selectPoems } from './catalogue'
@@ -9,10 +10,8 @@ import { ABOUT, BASE, HOME, LIBRARY, currentPath, getPoemId, href } from './rout
 import './fonts.css'
 import './styles.css'
 
-const loadLibrary = () => import('./Library')
 const loadReader = () => import('./Reader')
 const loadMotion = () => import('./kinetic')
-const Library = lazy(loadLibrary)
 const Reader = lazy(loadReader)
 const motionQuery = matchMedia('(prefers-reduced-motion: reduce)')
 const lite = Boolean(navigator.connection?.saveData || (navigator.deviceMemory || 8) < 4
@@ -139,8 +138,12 @@ function App() {
         if (!response.ok) throw new Error('Catalogue unavailable')
         return response.json()
       })
-      .then((items) => setPoems(indexCatalogue(items)))
-      .catch(() => setLoadError(true))
+      .then((items) => {
+        const indexed = indexCatalogue(items)
+        setPoems(indexed)
+        return indexed
+      })
+      .catch(() => { setLoadError(true) })
       .finally(() => { catalogueRequest.current = null })
     catalogueRequest.current = request
     return request
@@ -166,6 +169,7 @@ function App() {
 
   function updateScroll() {
     const page = pathRef.current
+    if (page === HOME) context.current.homeScroll = window.scrollY
     if (page === LIBRARY) context.current.scroll = window.scrollY
     if (getPoemId(page)) {
       context.current.readingPositions = { ...context.current.readingPositions, [page]: window.scrollY }
@@ -179,6 +183,47 @@ function App() {
     return () => window.removeEventListener('pagehide', save)
   }, [filters, limit, path])
 
+  function openLibraryWithTitle(apply) {
+    const root = document.documentElement
+    let transition
+    let deadline
+    const ticket = {
+      to: LIBRARY,
+      cancel() {
+        clearTimeout(deadline)
+        transition?.skipTransition()
+        root.classList.remove('library-transition')
+      },
+      finish() {
+        if (active.current !== ticket) return
+        ticket.cancel()
+        active.current = null
+        flushSync(apply)
+      },
+    }
+    active.current = ticket
+    deadline = setTimeout(ticket.finish, 850)
+    const ready = poems || openCatalogue()
+    Promise.resolve(ready).then((items) => {
+      if (active.current !== ticket) return
+      if (!items || disabledRef.current || document.hidden) return ticket.finish()
+      root.classList.add('library-transition')
+      transition = document.startViewTransition(() => {
+        if (active.current !== ticket) return
+        clearTimeout(deadline)
+        flushSync(() => {
+          setPoems(items)
+          apply()
+        })
+      })
+      return transition.finished
+    }).then(() => {
+      if (active.current !== ticket) return
+      ticket.cancel()
+      active.current = null
+    }).catch(ticket.finish)
+  }
+
   function changePath(next, push, anchor) {
     const previous = pathRef.current
     if (active.current && (push || active.current.to === next)) return
@@ -191,7 +236,9 @@ function App() {
     const departingPoem = getPoemId(previous)
     const incomingPoem = getPoemId(next)
     const returning = Boolean(departingPoem && next === LIBRARY)
-    const isOpening = Boolean(incomingPoem && byId.has(incomingPoem))
+    const enteringLibrary = previous === HOME && next === LIBRARY && anchor?.hasAttribute('data-library-entry')
+    const incoming = byId.get(incomingPoem) || featuredPoems.find((item) => item.id === incomingPoem)
+    const isOpening = Boolean(incoming)
     const clickedCover = anchor?.closest('.cover')
     updateScroll()
     if (previous === LIBRARY && incomingPoem) {
@@ -199,9 +246,14 @@ function App() {
       context.current.anchor = clickedCover?.dataset.poem || incomingPoem
       libraryCover.current = null
     }
+    if (enteringLibrary) {
+      context.current.scroll = 0
+      context.current.anchor = null
+    }
+    if (previous === HOME && incomingPoem) context.current.selection = []
     const restoredPoemScroll = !push ? context.current.readingPositions?.[next] || 0 : 0
     persist()
-    if (next === LIBRARY && !poems && !loadError) openCatalogue()
+    if ((next === LIBRARY || incomingPoem) && !poems && !loadError) openCatalogue()
 
     let applied = false
     const apply = () => {
@@ -209,8 +261,15 @@ function App() {
       applied = true
       if (push && currentPath() !== next) history.pushState(null, '', href(next))
       pathRef.current = next
-      navigation.current = { path: next, restore: true, entered: true, poemScroll: restoredPoemScroll }
+      navigation.current = {
+        path: next, restore: true, entered: true, poemScroll: restoredPoemScroll,
+        homeScroll: !push ? context.current.homeScroll : 0,
+      }
       setPath(next)
+    }
+    if (enteringLibrary && !disabledMotion && !lite && document.startViewTransition) {
+      openLibraryWithTitle(apply)
+      return
     }
     if (disabledMotion || (!isOpening && !(returning && libraryCover.current))) {
       apply()
@@ -236,13 +295,13 @@ function App() {
     }
     active.current = ticket
     if (isOpening) import('./characters').catch(() => {})
-    const view = isOpening ? loadReader() : loadLibrary()
+    const view = isOpening ? loadReader() : Promise.resolve()
     Promise.all([loadMotion(), view]).then(([motion]) => {
       if (active.current !== ticket) return
       module = motion
       if (disabledRef.current || document.hidden) return ticket.finish()
       const origin = returning ? libraryCover.current
-        : motion.captureCover(clickedCover) || motion.coverFromPoem(byId.get(incomingPoem), anchor)
+        : motion.captureCover(clickedCover) || motion.coverFromPoem(incoming, anchor)
       if (previous === LIBRARY && origin.visible) libraryCover.current = origin
       setKinetic(true)
       timeline = motion.kineticTransition(stage.current, origin, !returning, () => startTransition(apply), () => {
@@ -284,7 +343,8 @@ function App() {
     const target = navigation.current
     if (!target.restore || target.path !== path) return
     target.restore = false
-    const y = library ? context.current.scroll : target.poemScroll
+    if (home && !target.entered) return
+    const y = home ? target.homeScroll : library ? context.current.scroll : target.poemScroll
       ?? context.current.readingPositions?.[path]
     window.scrollTo(0, y || 0)
     const anchor = library && context.current.anchor
@@ -324,7 +384,8 @@ function App() {
   return (
     <div className={`site${home ? ' site--hero' : ''}`}>
       <SiteHeader {...{ about, navigate, motionOff, toggleMotion, darkTheme, toggleTheme }} library={library || Boolean(poemId)} />
-      {home && <><Hero instant={disabledMotion} navigate={navigate} /><ClientPageReady onReady={restoreViewport} /></>}
+      {home && <><Home instant={disabledMotion} navigate={navigate}
+        prepareLibrary={() => { if (!poems && !lite) openCatalogue() }} /><ClientPageReady onReady={restoreViewport} /></>}
       {about && <><About /><ClientPageReady onReady={restoreViewport} /></>}
       <ViewBoundary key={path}><Suspense fallback={<Pending />}>
         {library && poems && <><Library poems={poems} {...{ results, favorites, filters, limit, toggleFavorite, navigate }}
@@ -348,7 +409,7 @@ function App() {
         <p role="status">Стихотворение доступно. Остальная библиотека не загрузилась.</p>
         <button className="text-button" onClick={openCatalogue}>Повторить</button>
       </div>}
-      {!home && <SiteFooter motionOff={disabledMotion} withTop />}
+      <SiteFooter motionOff={disabledMotion} withTop />
       <div className="kinetic" ref={stage} aria-hidden="true" />
       <div className={feedback ? 'site-feedback' : 'sr-only'} role="status">{feedback}</div>
     </div>
