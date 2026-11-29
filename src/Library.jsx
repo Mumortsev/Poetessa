@@ -19,13 +19,14 @@ const CoverArt = memo(function CoverArt({ title }) {
 export default function Library({
   poems, results, favorites, toggleFavorite, filters, setFilters, limit, showMore, navigate,
 }) {
-  const { query, category, order, savedOnly } = filters
+  const { query, category, year, order, savedOnly } = filters
   const search = useRef(null)
   const categories = useMemo(
     () => [...new Set(poems.map((poem) => poem.category))].sort((a, b) => a.localeCompare(b, 'ru')),
     [poems],
   )
-  const filtered = query.trim() || category || order !== defaultFilters.order || savedOnly
+  const years = useMemo(() => [...new Set(poems.map((poem) => poem.year))].sort().reverse(), [poems])
+  const filtered = query.trim() || category || year || order !== defaultFilters.order || savedOnly
 
   function change(key, value) {
     setFilters({ ...filters, [key]: value })
@@ -66,9 +67,15 @@ export default function Library({
           <option value="">Все темы</option>
           {categories.map((name) => <option key={name} value={name}>{name}</option>)}
         </select>
-        <select aria-label="Порядок публикации" value={order} onChange={(event) => change('order', event.target.value)}>
+        <select aria-label="Год публикации" value={year} onChange={(event) => change('year', event.target.value)}>
+          <option value="">Все годы</option>
+          {years.map((value) => <option key={value} value={value}>{value}</option>)}
+        </select>
+        <select aria-label="Сортировка стихотворений" value={order} onChange={(event) => change('order', event.target.value)}>
           <option value="newest">Сначала новые</option>
           <option value="oldest">Сначала ранние</option>
+          <option value="title-asc">Название А–Я</option>
+          <option value="title-desc">Название Я–А</option>
         </select>
         <button className="filter-bookmark" aria-pressed={savedOnly} onClick={() => change('savedOnly', !savedOnly)}>
           <Bookmark active={savedOnly} /> Избранное

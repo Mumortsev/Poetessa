@@ -102,9 +102,9 @@ function App() {
 
   const catalogue = poems || emptyCatalogue
   const query = useDeferredValue(filters.query)
-  const { category, order, savedOnly } = filters
-  const results = useMemo(() => selectPoems(catalogue, { query, category, order, savedOnly }, favorites),
-    [catalogue, query, category, order, savedOnly, favorites])
+  const { category, year, order, savedOnly } = filters
+  const results = useMemo(() => selectPoems(catalogue, { query, category, year, order, savedOnly }, favorites),
+    [catalogue, query, category, year, order, savedOnly, favorites])
   const byId = useMemo(() => new Map(catalogue.map((poem) => [poem.id, poem])), [catalogue])
   const poem = byId.get(poemId) || (inlinePoem?.id === poemId ? inlinePoem : null)
   const selection = context.current.selection.includes(poemId) ? context.current.selection : catalogue.map((item) => item.id)

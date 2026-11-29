@@ -440,7 +440,7 @@ h1:focus { outline: none; }
   .hero__folio { width: 88%; }
 }
 @media (min-width: 820px) {
-  .library-tools { grid-template-columns: minmax(15rem, 2fr) minmax(10rem, 1fr) minmax(10rem, 1fr) auto; }
+  .library-tools { grid-template-columns: minmax(10rem, 2fr) minmax(9.5rem, 1fr) minmax(6rem, .75fr) minmax(9rem, 1fr) auto; }
   .search { grid-column: auto; }
   .cover-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .cover { aspect-ratio: .96; }
@@ -492,13 +492,6 @@ h1:focus { outline: none; }
 .animated-word { display: inline-block; white-space: nowrap; }
 .animated-word--wide { display: inline !important; white-space: normal; }
 
-@media (max-width: 819px) {
-  .library-tools { grid-template-areas: 'search saved' 'category order'; }
-  .library-tools .search { grid-area: search; }
-  .library-tools select:nth-of-type(1) { grid-area: category; }
-  .library-tools select:nth-of-type(2) { grid-area: order; }
-  .library-tools .filter-bookmark { grid-area: saved; }
-}
 .animated-letter { display: inline-block; }
 
 /* Codrops ImageExpansionTypography: open-state aperture at full size, with the
