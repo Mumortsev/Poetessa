@@ -214,13 +214,9 @@ h1:focus { outline: none; }
 .reading-nav a:nth-child(2) { text-align: end; }
 .reading-nav a span { display: block; margin-bottom: .45rem; font: 550 .875rem/1.2 var(--sans); color: var(--accent); }
 
-.about { display: grid; gap: 2.4rem; align-items: start; padding-block: clamp(3rem, 7vw, 6.75rem); }
+.about { padding-block: clamp(3rem, 7vw, 6.75rem) clamp(2rem, 4vw, 4rem); }
 .about h1 { font-size: clamp(3.45rem, 10vw, 8.75rem); }
 .about__text > p:not(.eyebrow) { margin-top: 1.65rem; max-width: 38ch; line-height: 1.65; }
-.about figure { margin: 0; }
-.about__portrait { max-width: 32rem; justify-self: end; }
-.about__landscape { justify-self: start; }
-.about img { height: auto; }
 .message { padding-block: 4rem; }
 .message h1 { font-size: clamp(2.85rem, 8vw, 6rem); margin-bottom: 1.5rem; }
 .site-footer {
@@ -502,9 +498,6 @@ h1:focus { outline: none; }
   .cover { aspect-ratio: .96; }
   .cover .cover__save { inset: .75rem .75rem auto auto; }
   .reading-page { margin-top: clamp(3rem, 7.5vh, 6.5rem); }
-  .about { grid-template-columns: 1.15fr .85fr; gap: max(2.5rem, 5vw) 2rem; }
-  .about__portrait { grid-column: 2; grid-row: 1 / span 2; }
-  .about__landscape { width: 88%; }
 }
 @media (max-height: 530px) and (orientation: landscape) {
   .hero__copy { padding-top: 4.45rem; padding-bottom: .5rem; }

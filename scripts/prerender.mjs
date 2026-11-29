@@ -51,7 +51,7 @@ const pages = [
 try {
   const {
     StaticHome, StaticAbout, StaticPage, heroLandscapeSizes, heroPortraitSizes,
-    imageSet, landscapeMedia, portraitMedia, portraitSizes,
+    imageSet, landscapeMedia, portraitMedia,
   } = await server.ssrLoadModule('/src/static.jsx')
 
   for (const page of pages) {
@@ -82,7 +82,6 @@ try {
       }).map(([name, value]) => `<meta property="og:${name}" content="${escape(value)}">`),
       ...(isAbout ? [
         displayPreload,
-        `<link rel="preload" as="image" type="image/avif" imagesrcset="${imageSet('portrait', 'avif')}" imagesizes="${portraitSizes}" fetchpriority="high">`,
       ] : []),
       ...(poem ? [`<meta property="article:published_time" content="${date}">`] : []),
       '<meta name="twitter:card" content="summary_large_image">',

@@ -1,5 +1,4 @@
 import Signature from './Signature'
-import { Portrait } from './Hero'
 import { ABOUT, HOME, LIBRARY, PROFILE, href } from './routes'
 
 const INSTAGRAM = 'https://www.instagram.com/anzhe_la_la?gwpx=bGYxY293bDMzeWJm'
@@ -82,8 +81,6 @@ export function About({ embedded = false }) {
         <p>В «Географии чувств» собраны стихи о близости, воспоминаниях и тех переживаниях, для которых порой трудно найти слова. Здесь каждая строка приглашает остановиться и прислушаться к себе.</p>
         <a className="text-button" href={PROFILE} target="_blank" rel="noreferrer">Страница автора на Стихи.ру</a>
       </div>
-      <figure className="about__portrait"><Portrait leading={!embedded} /></figure>
-      <figure className="about__landscape"><Portrait landscape /></figure>
     </Tag>
   )
 }
