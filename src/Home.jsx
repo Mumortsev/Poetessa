@@ -1,18 +1,25 @@
 import Cover from './Cover'
 import Hero from './Hero'
+import { About } from './Site'
+import Gallery from './Gallery'
 import { LIBRARY, href } from './routes'
 
-export const featuredPoems = __FEATURED_POEMS__
-
-export default function Home({ instant, navigate, prepareLibrary }) {
+export default function Home({ instant, navigate, prepareLibrary, poems = [], favorites = [], toggleFavorite, loadError, retry }) {
   return (
     <main id="content" className="home">
       <Hero instant={instant} />
+      <About embedded />
+      <Gallery />
       <section id="stikhi" className="interior home-poems" aria-labelledby="home-poems-heading" tabIndex="-1">
-        <h2 id="home-poems-heading">Стихотворения</h2>
-        <ul className="cover-grid">
-          {featuredPoems.map((poem) => <Cover key={poem.id} poem={poem} navigate={navigate} heading="h3" />)}
-        </ul>
+        <h2 id="home-poems-heading">Избранное</h2>
+        <div id="izbrannoe">
+          {loadError ? <p role="status">Не удалось загрузить избранное. <button className="text-button" onClick={retry}>Повторить</button></p>
+            : favorites.length && !poems.length ? <p role="status">Загрузка избранного…</p>
+            : favorites.length ? <ul className="cover-grid">
+              {favorites.map((id) => poems.find((poem) => poem.id === id)).filter(Boolean).map((poem) =>
+                <Cover key={poem.id} poem={poem} navigate={navigate} saved toggleFavorite={toggleFavorite} heading="h3" />)}
+            </ul> : <p className="home-favorites-empty">Добавляйте понравившиеся стихотворения в избранное с помощью закладки в библиотеке.</p>}
+        </div>
         <a className="home-library-link" href={href(LIBRARY)} aria-label="Открыть библиотеку"
           data-library-entry onClick={navigate?.(LIBRARY)} onPointerEnter={prepareLibrary} onFocus={prepareLibrary}>
           <span className="eyebrow">Все стихотворения</span>

@@ -1,7 +1,7 @@
 import { Component, lazy, startTransition, Suspense, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot, hydrateRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
-import Home, { featuredPoems } from './Home'
+import Home from './Home'
 import Library from './Library'
 import useTheme from './theme'
 import { About, SiteFooter, SiteHeader } from './Site'
@@ -71,11 +71,12 @@ function Pending() {
 }
 
 function App() {
-  const { darkTheme, toggleTheme } = useTheme()
+  const { themeMode, changeTheme } = useTheme()
   const [path, setPath] = useState(currentPath)
   const [systemReduced, setSystemReduced] = useState(false)
   const [motionOff, setMotionOff] = useState(false)
   const [favorites, setFavorites] = useStoredValue('poetessa-favorites', [])
+  const [hydrated, setHydrated] = useState(false)
   const [reading, setReading] = useStoredValue('poetessa-reading', { size: 24 })
   const [initialContext] = useState(() => read('sessionStorage', LIST_SESSION, {}))
   const [filters, setFilterState] = useState(() => ({ ...defaultFilters, ...initialContext.filters }))
@@ -111,6 +112,7 @@ function App() {
   const persist = () => store('sessionStorage', LIST_SESSION, { ...context.current, filters, limit })
 
   useEffect(() => {
+    setHydrated(true)
     const storedMotion = read('localStorage', 'poetessa-motion', Boolean(read('localStorage', 'poetessa-reading', {}).still))
     setMotionOff(storedMotion)
     setSystemReduced(motionQuery.matches)
@@ -150,8 +152,8 @@ function App() {
   }
 
   useEffect(() => {
-    if ((library || poemId) && !poems && !loadError) openCatalogue()
-  }, [library, poemId, poems, loadError])
+    if ((library || poemId || (home && favorites.length)) && !poems && !loadError) openCatalogue()
+  }, [library, poemId, home, favorites.length, poems, loadError])
 
   useEffect(() => {
     if (disabledMotion || !poems || (!library && !poemId)) return
@@ -237,7 +239,7 @@ function App() {
     const incomingPoem = getPoemId(next)
     const returning = Boolean(departingPoem && next === LIBRARY)
     const enteringLibrary = previous === HOME && next === LIBRARY && anchor?.hasAttribute('data-library-entry')
-    const incoming = byId.get(incomingPoem) || featuredPoems.find((item) => item.id === incomingPoem)
+    const incoming = byId.get(incomingPoem)
     const isOpening = Boolean(incoming)
     const clickedCover = anchor?.closest('.cover')
     updateScroll()
@@ -250,7 +252,7 @@ function App() {
       context.current.scroll = 0
       context.current.anchor = null
     }
-    if (previous === HOME && incomingPoem) context.current.selection = []
+    if (previous === HOME && incomingPoem) context.current.selection = favorites.filter((id) => byId.has(id))
     const restoredPoemScroll = !push ? context.current.readingPositions?.[next] || 0 : 0
     persist()
     if ((next === LIBRARY || incomingPoem) && !poems && !loadError) openCatalogue()
@@ -343,7 +345,10 @@ function App() {
     const target = navigation.current
     if (!target.restore || target.path !== path) return
     target.restore = false
-    if (home && !target.entered) return
+    if (home && !target.entered) {
+      if (location.hash && !location.hash.startsWith('#/')) document.getElementById(location.hash.slice(1))?.scrollIntoView()
+      return
+    }
     const y = home ? target.homeScroll : library ? context.current.scroll : target.poemScroll
       ?? context.current.readingPositions?.[path]
     window.scrollTo(0, y || 0)
@@ -383,8 +388,8 @@ function App() {
 
   return (
     <div className={`site${home ? ' site--hero' : ''}`}>
-      <SiteHeader {...{ about, navigate, motionOff, toggleMotion, darkTheme, toggleTheme }} library={library || Boolean(poemId)} />
-      {home && <><Home instant={disabledMotion} navigate={navigate}
+      <SiteHeader {...{ home, about, navigate, motionOff, toggleMotion, themeMode, changeTheme }} library={library || Boolean(poemId)} />
+      {home && <><Home instant={disabledMotion} navigate={navigate} poems={catalogue} favorites={hydrated ? favorites : emptyCatalogue} toggleFavorite={toggleFavorite} loadError={loadError} retry={openCatalogue}
         prepareLibrary={() => { if (!poems && !lite) openCatalogue() }} /><ClientPageReady onReady={restoreViewport} /></>}
       {about && <><About /><ClientPageReady onReady={restoreViewport} /></>}
       <ViewBoundary key={path}><Suspense fallback={<Pending />}>

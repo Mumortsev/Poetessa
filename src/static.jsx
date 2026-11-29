@@ -11,7 +11,7 @@ export { heroLandscapeSizes, heroPortraitSizes, imageSet, landscapeMedia, portra
 export function StaticHome() {
   return (
     <div className="site site--hero">
-      <SiteHeader />
+      <SiteHeader home />
       <Home />
       <Suspense fallback={null} />
       <SiteFooter withTop />

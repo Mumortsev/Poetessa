@@ -1,40 +1,33 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 
-function applyTheme(theme) {
-  document.documentElement.dataset.theme = theme
-  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#241F1D' : '#E7E1D6'
+function applyTheme(mode) {
+  const dark = mode === 'dark' || (mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+  document.querySelector('meta[name="theme-color"]').content = dark ? '#241F1D' : '#E7E1D6'
 }
 
 export default function useTheme() {
-  const [darkTheme, setDarkTheme] = useState(false)
-  const explicit = useRef(false)
+  const [themeMode, setThemeMode] = useState('system')
+  const selected = useRef('system')
 
   useLayoutEffect(() => {
-    try {
-      const saved = localStorage.getItem('poetessa-theme')
-      explicit.current = saved === 'dark' || saved === 'light'
-    } catch { /* The theme still works for the current visit. */ }
-    setDarkTheme(document.documentElement.dataset.theme === 'dark')
+    let saved
+    try { saved = localStorage.getItem('poetessa-theme') } catch {}
+    const mode = saved === 'dark' || saved === 'light' ? saved : 'system'
+    selected.current = mode
+    setThemeMode(mode)
+    applyTheme(mode)
     const preference = matchMedia('(prefers-color-scheme: dark)')
-    const followSystem = ({ matches }) => {
-      if (explicit.current) return
-      applyTheme(matches ? 'dark' : 'light')
-      setDarkTheme(matches)
-    }
-    preference.addEventListener('change', followSystem)
-    return () => preference.removeEventListener('change', followSystem)
+    const follow = () => { if (selected.current === 'system') applyTheme('system') }
+    preference.addEventListener('change', follow)
+    return () => preference.removeEventListener('change', follow)
   }, [])
 
-  function toggleTheme() {
-    const dark = document.documentElement.dataset.theme !== 'dark'
-    const theme = dark ? 'dark' : 'light'
-    explicit.current = true
-    applyTheme(theme)
-    setDarkTheme(dark)
-    try {
-      localStorage.setItem('poetessa-theme', theme)
-    } catch { /* The theme still works for the current visit. */ }
+  function changeTheme(mode) {
+    selected.current = mode
+    setThemeMode(mode)
+    applyTheme(mode)
+    try { localStorage.setItem('poetessa-theme', mode) } catch {}
   }
-
-  return { darkTheme, toggleTheme }
+  return { themeMode, changeTheme }
 }
