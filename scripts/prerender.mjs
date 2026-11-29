@@ -4,7 +4,8 @@ import { createElement } from 'react'
 import { renderToString, renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 
-const baseURL = 'https://mumortsev.github.io/Poetessa'
+const baseURL = (process.env.SITE_URL || 'https://mumortsev.github.io/Poetessa').replace(/\/$/, '')
+const basePath = process.env.SITE_BASE_PATH || '/Poetessa/'
 const author = 'Анжела Федоренко'
 const collection = 'География чувств'
 const image = baseURL + '/images/social.jpg'
@@ -31,9 +32,9 @@ function viewPreloads(source) {
     for (const imported of entry.imports || []) collect(imported)
   }
   collect(source)
-  return [...files].map((file) => `<link rel="modulepreload" href="/Poetessa/${file}">`)
+  return [...files].map((file) => `<link rel="modulepreload" href="${basePath}${file}">`)
 }
-const displayPreload = '<link rel="preload" href="/Poetessa/fonts/oranienbaum-cyrillic.woff2" as="font" type="font/woff2" crossorigin>'
+const displayPreload = `<link rel="preload" href="${basePath}fonts/oranienbaum-cyrillic.woff2" as="font" type="font/woff2" crossorigin>`
 const poemURL = (poem) => `/poem/${poem.id}/`
 
 const pages = [
@@ -93,7 +94,7 @@ try {
       ] : []),
       ...(poem ? [
         displayPreload,
-        '<link rel="preload" href="/Poetessa/fonts/literata-cyrillic.woff2" as="font" type="font/woff2" crossorigin>',
+        `<link rel="preload" href="${basePath}fonts/literata-cyrillic.woff2" as="font" type="font/woff2" crossorigin>`,
         ...viewPreloads('src/Reader.jsx'),
       ] : []),
     ].join('\n    ')
