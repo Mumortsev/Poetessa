@@ -681,9 +681,13 @@ html[data-motion=off] .character-overlay { display: none; }
 .site--hero .header-instagram,
 .site--hero .compact-nav > summary {
   color: var(--ivory);
-  background: #322d29;
+  background: transparent;
 }
-.site--hero .compact-nav > summary:hover { background: #4b4540; }
+.site--hero .header-instagram svg,
+.site--hero .compact-nav > summary svg {
+  filter: drop-shadow(0 1px 2px #211a18) drop-shadow(0 0 3px #211a18);
+}
+.site--hero .compact-nav > summary:hover { background: transparent; }
 .footer-instagram { justify-content: center; min-width: 44px; }
 .compact-nav { display: block; }
 .compact-nav .menu-panel {
