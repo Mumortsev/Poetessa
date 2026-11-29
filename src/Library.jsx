@@ -31,7 +31,7 @@ export default function Library({
   }
 
   return (
-    <main id="content" className="interior library">
+    <main id="content" tabIndex="-1" className="interior library">
       <div className="editorial-heading">
         <div className="library-masthead">
           <p className="eyebrow">Собрание стихотворений</p>

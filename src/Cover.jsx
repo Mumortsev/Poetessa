@@ -21,7 +21,7 @@ export default function Cover({ poem, navigate, saved = false, toggleFavorite, h
   const path = poemPath(poem.id)
   return (
     <li className="cover" data-poem={poem.id} data-cover-tone={(number - 1) % 6}
-      data-cover-layout={(number - 1) % 3}>
+      data-cover-layout={(number - 1) % 3} data-long-title={title.length > 24 ? '' : undefined}>
       <a className="cover__link" href={href(path)} onClick={navigate?.(path)}>
         <CoverArt title={title} />
         <span className="cover__serial">№ {String(number).padStart(3, '0')}</span>

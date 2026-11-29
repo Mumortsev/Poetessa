@@ -67,7 +67,7 @@ export default function Reader({
   }
 
   return (
-    <main id="content" className="interior reader">
+    <main id="content" tabIndex="-1" className="interior reader">
       <div className="reader__return">
         <a className="text-button" href={href(LIBRARY)} onClick={navigate(LIBRARY)}>К библиотеке</a>
       </div>
@@ -81,27 +81,34 @@ export default function Reader({
         </header>
         <div className="reading-tools" role="group" aria-label="Настройки чтения">
           <div className="font-size">
-            <button className="icon-button" aria-label="Уменьшить размер текста" disabled={reading.size <= 18}
+            <button className="icon-button" aria-label="А− Уменьшить размер текста" disabled={reading.size <= 18}
               onClick={() => setReading({ ...reading, size: reading.size - 2 })}>А−</button>
             <output aria-label="Размер текста">{reading.size}</output>
-            <button className="icon-button" aria-label="Увеличить размер текста" disabled={reading.size >= 40}
+            <button className="icon-button" aria-label="А+ Увеличить размер текста" disabled={reading.size >= 40}
               onClick={() => setReading({ ...reading, size: reading.size + 2 })}>А+</button>
           </div>
           {characterMotion && (
             <button className="text-button reader__skip" onClick={() => setSkipped(true)}>Пропустить анимацию</button>
           )}
-        </div>
-        <Verse text={poem.text} size={reading.size} />
-        <div className="reading-actions">
-          <button className="text-button" aria-pressed={saved} onClick={() => toggleFavorite(poem)}>
-            <Bookmark active={saved} /> {saved ? 'В избранном' : 'В избранное'}
-          </button>
-          <button className="text-button" onClick={share}>Поделиться</button>
-          <a className="text-button" href={poem.source} target="_blank" rel="noreferrer">Оригинал на Стихи.ру</a>
+          <div className="reading-quick-actions">
+            <button className="icon-button" aria-pressed={saved} title={saved ? 'Убрать из избранного' : 'В избранное'}
+              aria-label={saved ? 'Убрать из избранного' : 'В избранное'} onClick={() => toggleFavorite(poem)}>
+              <Bookmark active={saved} />
+            </button>
+            <button className="icon-button" title="Поделиться" aria-label="Поделиться" onClick={share}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                <path d="M12 16V3m-4 4 4-4 4 4M5 11v9h14v-9" />
+              </svg>
+            </button>
+          </div>
         </div>
         {shareStatus === 'copy'
           ? <input className="share-url" ref={shareField} aria-label="Ссылка на стихотворение" readOnly value={manualShare} />
           : <p className="share-status" role="status">{shareStatus}</p>}
+        <Verse text={poem.text} size={reading.size} />
+        <div className="reading-actions">
+          <a className="text-button" href={poem.source} target="_blank" rel="noreferrer">Оригинал на Стихи.ру</a>
+        </div>
       </article>
       <nav className="reading-nav" aria-label="Другие стихотворения">
         {[['Предыдущее', previous], ['Следующее', next]].map(([label, item]) => {

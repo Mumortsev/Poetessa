@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { BASE } from './routes'
+import { BASE, LIBRARY, href } from './routes'
 
 export const portraitMedia = '(max-aspect-ratio: 4/5)'
 export const portraitSizes = '(min-width: 820px) 512px, 92vw'
@@ -38,7 +38,7 @@ export function Portrait({ hero = false, landscape = false, leading = false }) {
   )
 }
 
-export default function Hero({ instant = false }) {
+export default function Hero({ instant = false, navigate, prepareLibrary }) {
   const hero = useRef(null)
 
   useEffect(() => {
@@ -84,7 +84,8 @@ export default function Hero({ instant = false }) {
         </h1>
         <div className="hero__folio" data-hero-interface>
           <p className="hero__kicker">Портрет между строк</p>
-          <a className="hero__action" href="#stikhi">Читать стихи</a>
+          <a className="hero__action" href={href(LIBRARY)} data-library-entry onClick={navigate?.(LIBRARY)}
+            onPointerEnter={prepareLibrary} onFocus={prepareLibrary}><span data-library-source>Читать стихи</span></a>
         </div>
       </div>
     </div>

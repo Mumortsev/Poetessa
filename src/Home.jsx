@@ -6,10 +6,9 @@ import { LIBRARY, href } from './routes'
 
 export default function Home({ instant, navigate, prepareLibrary, poems = [], favorites = [], toggleFavorite, loadError, retry }) {
   return (
-    <main id="content" className="home">
-      <Hero instant={instant} />
-      <About embedded />
-      <Gallery />
+    <main id="content" className="home" tabIndex="-1">
+      <Hero instant={instant} navigate={navigate} prepareLibrary={prepareLibrary} />
+      <About embedded><Gallery /></About>
       <section id="stikhi" className="interior home-poems" aria-labelledby="home-poems-heading" tabIndex="-1">
         <h2 id="home-poems-heading">Избранное</h2>
         <div id="izbrannoe">
@@ -18,9 +17,12 @@ export default function Home({ instant, navigate, prepareLibrary, poems = [], fa
             : favorites.length ? <ul className="cover-grid">
               {favorites.map((id) => poems.find((poem) => poem.id === id)).filter(Boolean).map((poem) =>
                 <Cover key={poem.id} poem={poem} navigate={navigate} saved toggleFavorite={toggleFavorite} heading="h3" />)}
-            </ul> : <p className="home-favorites-empty">Добавляйте понравившиеся стихотворения в избранное с помощью закладки в библиотеке.</p>}
+            </ul> : <div className="home-favorites-empty">
+              <p>Добавляйте понравившиеся стихотворения в избранное с помощью закладки.</p>
+              <a className="text-button" href={href(LIBRARY)} onClick={navigate?.(LIBRARY)}>Выбрать стихотворения</a>
+            </div>}
         </div>
-        <a className="home-library-link" href={href(LIBRARY)} aria-label="Открыть библиотеку"
+        <a className="home-library-link" href={href(LIBRARY)}
           data-library-entry onClick={navigate?.(LIBRARY)} onPointerEnter={prepareLibrary} onFocus={prepareLibrary}>
           <span className="eyebrow">Все стихотворения</span>
           <span className="home-library-link__title" data-library-source>Библиотека</span>

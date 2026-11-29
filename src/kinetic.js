@@ -59,7 +59,7 @@ export function coverFromPoem(poem, link) {
   }
 }
 
-export function kineticTransition(stage, origin, opening, display, done, lite) {
+export function kineticTransition(stage, origin, opening, display, done, lite, betweenPoems = false) {
   const group = origin.type.cloneNode(true)
   if (lite) [...group.children].slice(3).forEach((line) => line.remove())
   const lines = Array.from(group.children)
@@ -116,7 +116,7 @@ export function kineticTransition(stage, origin, opening, display, done, lite) {
       .call(display, [], .55)
       .to(stage, { clipPath: aperture, duration: .83, ease: 'power3.inOut' }, 1.75)
   }
-  return timeline.timeScale(lite ? 2.2 : 1.85)
+  return timeline.timeScale(betweenPoems ? 3.6 : lite ? 2.2 : 1.85)
 }
 
 export function clearKinetic(stage) {

@@ -14,7 +14,7 @@ function InstagramIcon() {
   )
 }
 
-export function SiteHeader({ home, library, navigate, motionOff = false, toggleMotion, themeMode = 'system', changeTheme }) {
+export function SiteHeader({ home, library, navigate, motionOff = false, disabledMotion = motionOff, toggleMotion, themeMode = 'system', changeTheme }) {
   const menu = useRef(null)
   const opener = useRef(null)
   const closeTimer = useRef(null)
@@ -27,7 +27,9 @@ export function SiteHeader({ home, library, navigate, motionOff = false, toggleM
     document.body.style.overflow = ''
   }, [])
 
-  function openMenu() {
+  function openMenu(event) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
     restoreFocus.current = true
     setClosing(false)
     menu.current.showModal()
@@ -38,7 +40,7 @@ export function SiteHeader({ home, library, navigate, motionOff = false, toggleM
   function closeMenu(instant = false) {
     if (!menu.current?.open || closeTimer.current) return
     if (instant) restoreFocus.current = false
-    const reduced = motionOff || matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reduced = disabledMotion || matchMedia('(prefers-reduced-motion: reduce)').matches
     if (instant || reduced) {
       document.body.style.overflow = ''
       menu.current.close()
@@ -58,7 +60,7 @@ export function SiteHeader({ home, library, navigate, motionOff = false, toggleM
       if (home) {
         event.preventDefault()
         history.pushState(null, '', `#${id}`)
-        document.getElementById(id)?.scrollIntoView({ behavior: motionOff ? 'instant' : 'smooth' })
+        document.getElementById(id)?.scrollIntoView({ behavior: disabledMotion ? 'instant' : 'smooth' })
       }
     }
   }
@@ -70,12 +72,12 @@ export function SiteHeader({ home, library, navigate, motionOff = false, toggleM
         <a className="header-instagram" href={INSTAGRAM} target="_blank" rel="noreferrer" aria-label="Instagram Анжелы Федоренко">
           <InstagramIcon />
         </a>
-        <button ref={opener} className="icon-button menu-open" type="button" onClick={openMenu}
+        <a ref={opener} className="icon-button menu-open" href={href(LIBRARY)} onClick={openMenu}
           aria-label="Открыть меню" aria-haspopup="dialog" aria-expanded={menuOpen} aria-controls="site-menu">
           <svg aria-hidden="true" width="26" height="26" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.8">
             <path d="M3 7h16M3 11h16M3 15h16" />
           </svg>
-        </button>
+        </a>
         <dialog id="site-menu" ref={menu} className={`menu-dialog${closing ? ' menu-dialog--closing' : ''}`}
           aria-label="Меню сайта" onCancel={(event) => { event.preventDefault(); closeMenu() }}
           onClose={() => {
@@ -99,7 +101,7 @@ export function SiteHeader({ home, library, navigate, motionOff = false, toggleM
                 if (home) {
                   event.preventDefault()
                   history.pushState(null, '', href(HOME))
-                  window.scrollTo({ top: 0, behavior: motionOff ? 'instant' : 'smooth' })
+                  window.scrollTo({ top: 0, behavior: disabledMotion ? 'instant' : 'smooth' })
                 } else navigate?.(HOME)(event)
               }}>Главная</a>
               <a href={href(HOME) + '#mezhdu-strok'} onClick={section('mezhdu-strok')}>Между строк</a>
@@ -147,11 +149,11 @@ export function SiteHeader({ home, library, navigate, motionOff = false, toggleM
   )
 }
 
-export function About({ embedded = false }) {
+export function About({ embedded = false, children }) {
   const Tag = embedded ? 'section' : 'main'
   const Heading = embedded ? 'h2' : 'h1'
   return (
-    <Tag id={embedded ? "mezhdu-strok" : "content"} className="interior about" aria-label="Между строк">
+    <Tag id={embedded ? "mezhdu-strok" : "content"} className={`interior about${embedded ? ' about--home' : ''}`} tabIndex="-1" aria-label="Между строк">
       <div className="about__text">
         <p className="eyebrow">Между строк</p>
         <Heading tabIndex="-1">Анжела<br />Федоренко</Heading>
@@ -159,6 +161,7 @@ export function About({ embedded = false }) {
         <p>«География чувств» — собрание сочинений Анжелы Федоренко. Здесь собраны стихотворения о близости, воспоминаниях и переживаниях, для которых порой трудно найти слова.</p>
         <p>Произведения также опубликованы на литературном портале Стихи.ру.</p>
       </div>
+      {children}
     </Tag>
   )
 }

@@ -2,18 +2,19 @@ import { useEffect, useRef, useState } from 'react'
 import { BASE } from './routes'
 
 const photographs = [
-  'Анжела Федоренко на прогулке',
-  'Анжела Федоренко осенью',
-  'Анжела Федоренко у зеркала',
-  'Портрет Анжелы Федоренко',
-  'Анжела Федоренко на террасе',
+  { description: 'Анжела Федоренко на прогулке', width: 963 },
+  { description: 'Анжела Федоренко осенью', width: 962 },
+  { description: 'Анжела Федоренко у зеркала', width: 1035 },
+  { description: 'Портрет Анжелы Федоренко', width: 1054 },
+  { description: 'Анжела Федоренко на террасе', width: 1020 },
 ]
 
+const imageUrl = (number, width) => `${BASE}images/gallery/portrait-${number + 1}${width ? `-${width}` : ''}.webp`
+
 export default function Gallery() {
-  const [index, setIndex] = useState(0)
+  const [index, setIndex] = useState(null)
   const dialog = useRef(null)
   const returnFocus = useRef(null)
-  const imageUrl = (number) => `${BASE}images/gallery/portrait-${number + 1}.webp`
 
   function show(number, event) {
     returnFocus.current = event.currentTarget
@@ -25,18 +26,23 @@ export default function Gallery() {
   }
   useEffect(() => {
     const element = dialog.current
-    const close = () => returnFocus.current?.focus()
+    const close = () => {
+      setIndex(null)
+      returnFocus.current?.focus({ preventScroll: true })
+    }
     element.addEventListener('close', close)
     return () => element.removeEventListener('close', close)
   }, [])
 
   return (
-    <div className="interior gallery" aria-label="Фотографии Анжелы Федоренко">
+    <div className="gallery" aria-label="Фотографии Анжелы Федоренко">
       <div className="gallery__grid">
-        {photographs.map((description, number) => (
+        {photographs.map(({ description, width }, number) => (
           <button key={description} className="gallery__item" onClick={(event) => show(number, event)}
             aria-label={`Открыть фотографию: ${description}`} type="button">
-            <img src={imageUrl(number)} alt={description} loading="lazy" decoding="async" width="960" height="1200" />
+            <img src={imageUrl(number, 480)} srcSet={`${imageUrl(number, 480)} 480w, ${imageUrl(number, 768)} 768w`}
+              sizes={number === 0 ? '(max-width: 660px) 92vw, 46vw' : '(max-width: 660px) 45vw, 23vw'}
+              alt={description} loading="lazy" decoding="async" width={width} height="1280" />
           </button>
         ))}
       </div>
@@ -47,10 +53,10 @@ export default function Gallery() {
           if (event.key === 'ArrowRight') move(1)
         }}>
         <button className="gallery-dialog__close" type="button" onClick={() => dialog.current.close()} aria-label="Закрыть">×</button>
-        <img src={imageUrl(index)} alt={photographs[index]} />
+        {index !== null && <img src={imageUrl(index)} alt={photographs[index].description} />}
         <div className="gallery-dialog__controls">
           <button type="button" onClick={() => move(-1)} aria-label="Предыдущая фотография">←</button>
-          <span>{index + 1} / {photographs.length}</span>
+          <span aria-live="polite">{index === null ? 0 : index + 1} / {photographs.length}</span>
           <button type="button" onClick={() => move(1)} aria-label="Следующая фотография">→</button>
         </div>
       </dialog>

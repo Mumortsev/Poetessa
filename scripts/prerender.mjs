@@ -39,7 +39,7 @@ const poemURL = (poem) => `/poem/${poem.id}/`
 const pages = [
   { path: '/', title: `${collection} — ${author}`, description: 'Авторский сайт Анжелы Федоренко и собрание её стихотворений «География чувств».' },
   { path: '/library/', title: `Библиотека — ${collection}`, description: `Полное собрание стихотворений Анжелы Федоренко. ${poems.length} публикаций, любовная и философская лирика.` },
-  { path: '/about/', title: `Об авторе — ${collection}`, description: 'Фотографии Анжелы Федоренко, автора стихотворений сборника «География чувств», и ссылка на её страницу на Стихи.ру.' },
+  { path: '/about/', title: `Между строк — ${author}`, description: 'Анжела Федоренко — поэтесса. «География чувств» — собрание её стихотворений о любви, близости и внутренней жизни.' },
   ...poems.map((poem) => ({
     path: poemURL(poem),
     title: `${poem.title}${titleCounts.get(poem.title) > 1 ? ` · ${poem.date}` : ''} — ${author}`,
@@ -58,7 +58,7 @@ try {
     const { path, title, description, poem } = page
     const isHome = path === '/'
     const isAbout = path === '/about/'
-    const url = urlOf(path)
+    const url = urlOf(isAbout ? '/' : path)
     const date = poem && poem.date.split('.').reverse().join('-')
     const tags = {
       '@context': 'https://schema.org',
@@ -110,7 +110,7 @@ try {
 
   const sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n'
     + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-    + pages.map(({ path }) => `  <url><loc>${urlOf(path)}</loc></url>`).join('\n')
+    + pages.filter(({ path }) => path !== '/about/').map(({ path }) => `  <url><loc>${urlOf(path)}</loc></url>`).join('\n')
     + '\n</urlset>\n'
   await writeFile(join(root, 'sitemap.xml'), sitemap)
   await writeFile(join(root, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${baseURL}/sitemap.xml\n`)

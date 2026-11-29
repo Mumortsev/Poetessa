@@ -4,6 +4,8 @@ import { flushSync } from 'react-dom'
 import Home from './Home'
 import Library from './Library'
 import useTheme from './theme'
+import { libraryContext, poemIds, read, readingSettings, store, useStoredValue } from './preferences'
+import { homeAnchor, restoreViewport as restorePageViewport } from './viewport'
 import { About, SiteFooter, SiteHeader } from './Site'
 import { PAGE_SIZE, defaultFilters, indexCatalogue, selectPoems } from './catalogue'
 import { ABOUT, BASE, HOME, LIBRARY, currentPath, getPoemId, href } from './routes'
@@ -20,20 +22,6 @@ const LIST_SESSION = 'poetessa-library'
 const emptyCatalogue = []
 const publishedPage = document.getElementById('published-poem')
 const inlinePoem = publishedPage ? JSON.parse(publishedPage.textContent) : null
-
-function read(storage, key, fallback) {
-  try { return JSON.parse(window[storage].getItem(key)) ?? fallback } catch { return fallback }
-}
-
-function store(storage, key, value) {
-  try { window[storage].setItem(key, JSON.stringify(value)) } catch { /* Browser storage can be unavailable. */ }
-}
-
-function useStoredValue(key, fallback) {
-  const [value, setValue] = useState(() => read('localStorage', key, fallback))
-  useEffect(() => store('localStorage', key, value), [key, value])
-  return [value, setValue]
-}
 
 function ClientPageReady({ onReady, preserve = false }) {
   useLayoutEffect(() => {
@@ -59,7 +47,7 @@ class ViewBoundary extends Component {
 
 function CatalogueError({ retry }) {
   return (
-    <main id="content" className="interior message">
+    <main id="content" tabIndex="-1" className="interior message">
       <h1 tabIndex="-1">Библиотека не загрузилась</h1>
       <button className="outline-button" onClick={retry}>Повторить</button>
     </main>
@@ -67,7 +55,7 @@ function CatalogueError({ retry }) {
 }
 
 function Pending() {
-  return <main id="content" className="interior message"><p role="status">Загрузка стихотворений…</p></main>
+  return <main id="content" tabIndex="-1" className="interior message"><p role="status">Загрузка стихотворений…</p></main>
 }
 
 function App() {
@@ -75,10 +63,10 @@ function App() {
   const [path, setPath] = useState(currentPath)
   const [systemReduced, setSystemReduced] = useState(false)
   const [motionOff, setMotionOff] = useState(false)
-  const [favorites, setFavorites] = useStoredValue('poetessa-favorites', [])
+  const [favorites, setFavorites] = useStoredValue('poetessa-favorites', poemIds)
   const [hydrated, setHydrated] = useState(false)
-  const [reading, setReading] = useStoredValue('poetessa-reading', { size: 24 })
-  const [initialContext] = useState(() => read('sessionStorage', LIST_SESSION, {}))
+  const [reading, setReading] = useStoredValue('poetessa-reading', readingSettings)
+  const [initialContext] = useState(() => libraryContext(read('sessionStorage', LIST_SESSION, {})))
   const [filters, setFilterState] = useState(() => ({ ...defaultFilters, ...initialContext.filters }))
   const [limit, setLimit] = useState(initialContext.limit || PAGE_SIZE)
   const [feedback, setFeedback] = useState('')
@@ -88,6 +76,7 @@ function App() {
   const stage = useRef(null)
   const active = useRef(null)
   const pathRef = useRef(path)
+  const [introPlayed, setIntroPlayed] = useState(() => read('sessionStorage', 'poetessa-intro', false) === true || path !== HOME || Boolean(location.hash))
   const navigation = useRef({ path, restore: true, entered: false })
   const context = useRef({ scroll: 0, selection: [], ...initialContext })
   const libraryCover = useRef(null)
@@ -113,7 +102,7 @@ function App() {
 
   useEffect(() => {
     setHydrated(true)
-    const storedMotion = read('localStorage', 'poetessa-motion', Boolean(read('localStorage', 'poetessa-reading', {}).still))
+    const storedMotion = read('localStorage', 'poetessa-motion', readingSettings(read('localStorage', 'poetessa-reading', null)).still) === true
     setMotionOff(storedMotion)
     setSystemReduced(motionQuery.matches)
     const change = (event) => setSystemReduced(event.matches)
@@ -124,6 +113,12 @@ function App() {
   useEffect(() => {
     if (disabledMotion) queueMicrotask(() => active.current?.finish())
   }, [disabledMotion])
+
+  useEffect(() => {
+    if (!home || introPlayed) return
+    const timer = setTimeout(() => store('sessionStorage', 'poetessa-intro', true), 2100)
+    return () => clearTimeout(timer)
+  }, [home, introPlayed])
 
   useEffect(() => {
     if (!feedback) return
@@ -185,7 +180,8 @@ function App() {
     return () => window.removeEventListener('pagehide', save)
   }, [filters, limit, path])
 
-  function openLibraryWithTitle(apply) {
+  function openLibraryWithTitle(apply, anchor) {
+    anchor.classList.add('library-transition-source')
     const root = document.documentElement
     let transition
     let deadline
@@ -195,6 +191,7 @@ function App() {
         clearTimeout(deadline)
         transition?.skipTransition()
         root.classList.remove('library-transition')
+        anchor.classList.remove('library-transition-source')
       },
       finish() {
         if (active.current !== ticket) return
@@ -234,7 +231,14 @@ function App() {
       active.current = null
       setKinetic(false)
     }
-    if (previous === next) return
+    if (previous === next) {
+      if (!push && next === HOME) {
+        const anchor = homeAnchor()
+        if (anchor) anchor.scrollIntoView()
+        else window.scrollTo(0, 0)
+      }
+      return
+    }
     const departingPoem = getPoemId(previous)
     const incomingPoem = getPoemId(next)
     const returning = Boolean(departingPoem && next === LIBRARY)
@@ -262,6 +266,10 @@ function App() {
       if (applied) return
       applied = true
       if (push && currentPath() !== next) history.pushState(null, '', href(next))
+      if (previous === HOME || next === HOME) {
+        setIntroPlayed(true)
+        store('sessionStorage', 'poetessa-intro', true)
+      }
       pathRef.current = next
       navigation.current = {
         path: next, restore: true, entered: true, poemScroll: restoredPoemScroll,
@@ -270,7 +278,7 @@ function App() {
       setPath(next)
     }
     if (enteringLibrary && !disabledMotion && !lite && document.startViewTransition) {
-      openLibraryWithTitle(apply)
+      openLibraryWithTitle(apply, anchor)
       return
     }
     if (disabledMotion || (!isOpening && !(returning && libraryCover.current))) {
@@ -310,7 +318,7 @@ function App() {
         clearTimeout(deadline)
         active.current = null
         setKinetic(false)
-      }, lite)
+      }, lite, Boolean(departingPoem && incomingPoem))
       clearTimeout(deadline)
       deadline = setTimeout(ticket.finish, 2300)
     }).catch(() => {
@@ -345,16 +353,7 @@ function App() {
     const target = navigation.current
     if (!target.restore || target.path !== path) return
     target.restore = false
-    if (home && !target.entered) {
-      if (location.hash && !location.hash.startsWith('#/')) document.getElementById(location.hash.slice(1))?.scrollIntoView()
-      return
-    }
-    const y = home ? target.homeScroll : library ? context.current.scroll : target.poemScroll
-      ?? context.current.readingPositions?.[path]
-    window.scrollTo(0, y || 0)
-    const anchor = library && context.current.anchor
-    const focus = anchor && document.querySelector(`.cover[data-poem="${CSS.escape(anchor)}"] a`)
-    if (path !== HOME) (focus || document.querySelector('main h1'))?.focus({ preventScroll: true })
+    restorePageViewport(target, context.current, library)
   }
 
   function navigate(next) {
@@ -382,14 +381,15 @@ function App() {
   useEffect(() => {
     document.title = poem ? `${poem.title}${poem.sharedTitle ? ` · ${poem.date}` : ''} — Анжела Федоренко`
       : library ? 'Библиотека — География чувств'
-      : about ? 'Об авторе — География чувств' : 'География чувств — Анжела Федоренко'
-    document.querySelector('link[rel="canonical"]')?.setAttribute('href', new URL(href(path), location.origin).href)
+      : about ? 'Между строк — Анжела Федоренко' : 'География чувств — Анжела Федоренко'
+    document.querySelector('link[rel="canonical"]')?.setAttribute('href', new URL(href(about ? HOME : path), location.origin).href)
   }, [poem, path, library, about])
 
   return (
-    <div className={`site${home ? ' site--hero' : ''}`}>
-      <SiteHeader {...{ home, about, navigate, motionOff, toggleMotion, themeMode, changeTheme }} library={library || Boolean(poemId)} />
-      {home && <><Home instant={disabledMotion} navigate={navigate} poems={catalogue} favorites={hydrated ? favorites : emptyCatalogue} toggleFavorite={toggleFavorite} loadError={loadError} retry={openCatalogue}
+    <div className={`site${home ? ' site--hero' : ''}${home && hydrated && introPlayed ? ' site--returning' : ''}`}>
+      <a className="skip-content" href="#content">Перейти к содержимому</a>
+      <SiteHeader {...{ home, about, navigate, motionOff, toggleMotion, themeMode, changeTheme, disabledMotion }} library={library || Boolean(poemId)} />
+      {home && <><Home instant={disabledMotion || introPlayed} navigate={navigate} poems={catalogue} favorites={hydrated ? favorites : emptyCatalogue} toggleFavorite={toggleFavorite} loadError={loadError} retry={openCatalogue}
         prepareLibrary={() => { if (!poems && !lite) openCatalogue() }} /><ClientPageReady onReady={restoreViewport} /></>}
       {about && <><About /><ClientPageReady onReady={restoreViewport} /></>}
       <ViewBoundary key={path}><Suspense fallback={<Pending />}>
@@ -404,7 +404,7 @@ function App() {
         ? <><CatalogueError retry={openCatalogue} /><ClientPageReady /></>
         : <Pending />)}
       {!home && !about && !library && !(poemId && !poems) && !poem && (
-        <main id="content" className="interior message">
+        <main id="content" tabIndex="-1" className="interior message">
           <h1 tabIndex="-1">Страница не найдена</h1>
           <a className="outline-button" href={href(LIBRARY)} onClick={navigate(LIBRARY)}>В библиотеку</a>
           <ClientPageReady onReady={restoreViewport} />

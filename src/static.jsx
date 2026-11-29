@@ -11,6 +11,7 @@ export { heroLandscapeSizes, heroPortraitSizes, imageSet, landscapeMedia, portra
 export function StaticHome() {
   return (
     <div className="site site--hero">
+      <a className="skip-content" href="#content">Перейти к содержимому</a>
       <SiteHeader home />
       <Home />
       <Suspense fallback={null} />
@@ -24,6 +25,7 @@ export function StaticHome() {
 export function StaticAbout() {
   return (
     <div className="site">
+      <a className="skip-content" href="#content">Перейти к содержимому</a>
       <SiteHeader about />
       <About />
       <Suspense fallback={null} />
@@ -39,9 +41,10 @@ export function StaticPage({ path, poem, poems }) {
   const catalogue = library ? indexCatalogue(poems) : []
   return (
     <div className="site">
+      <a className="skip-content" href="#content">Перейти к содержимому</a>
       <SiteHeader library={library || Boolean(poem)} />
       {poem && (
-        <main id="content" className="interior reader">
+        <main id="content" tabIndex="-1" className="interior reader">
           <div className="reader__return"><a className="text-button" href={href(LIBRARY)}>К библиотеке</a></div>
           <article className="reading-page">
             <header className="reading-page__heading">
