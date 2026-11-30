@@ -657,7 +657,7 @@ html[data-motion=off] .character-overlay { display: none; }
 .gallery__item:nth-child(even) { margin-top: clamp(1rem, 4vw, 4rem); }
 .gallery-dialog { border: 0; padding: 0; max-width: min(94vw, 1100px); max-height: 96dvh; background: var(--paper); color: var(--ink); overflow: visible; }
 .gallery-dialog::backdrop { background: rgba(20, 17, 16, .92); }
-.gallery-dialog img { max-width: 100%; width: auto; max-height: 80dvh; margin: auto; object-fit: contain; }
+.gallery-dialog img { max-width: 100%; width: auto; max-height: 80dvh; margin: auto; object-fit: contain; touch-action: pan-y pinch-zoom; }
 .gallery-dialog__close { position: absolute; z-index: 1; right: 0; top: 0; min-width: 48px; min-height: 48px; border: 0; color: var(--ivory); background: #322d29d9; font: 2rem/1 var(--sans); }
 .gallery-dialog__controls { display: flex; justify-content: center; align-items: center; gap: 1.5rem; font: .875rem/1 var(--sans); }
 .gallery-dialog__controls button { min-width: 48px; min-height: 48px; background: none; border: 0; font-size: 1.5rem; }

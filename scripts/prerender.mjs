@@ -38,7 +38,7 @@ const displayPreload = `<link rel="preload" href="${basePath}fonts/oranienbaum-c
 const poemURL = (poem) => `/poem/${poem.id}/`
 
 const pages = [
-  { path: '/', title: `${collection} — ${author}`, description: 'Авторский сайт Анжелы Федоренко и собрание её стихотворений «География чувств».' },
+  { path: '/', title: `Анжела Федоренко — стихи | География чувств`, description: `Авторский сайт поэтессы Анжелы Федоренко «География чувств». Собрание из ${poems.length} стихотворений о любви, отношениях и внутренней жизни.` },
   { path: '/library/', title: `Библиотека — ${collection}`, description: `Полное собрание стихотворений Анжелы Федоренко. ${poems.length} публикаций, любовная и философская лирика.` },
   { path: '/about/', title: `Между строк — ${author}`, description: 'Анжела Федоренко — поэтесса. «География чувств» — собрание её стихотворений о любви, близости и внутренней жизни.' },
   ...poems.map((poem) => ({
@@ -75,7 +75,7 @@ try {
     const metadata = [
       `<title>${escape(title)}</title>`,
       `<meta name="description" content="${escape(description)}">`,
-      `<link rel="canonical" href="${url}">`,
+      `<link rel="canonical" href="${url}" data-site-base="${escape(baseURL)}">`,
       ...Object.entries({
         title, description, url, image, locale: 'ru_RU', site_name: collection,
         'image:width': 1200, 'image:height': 675, 'image:alt': author,

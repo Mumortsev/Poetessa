@@ -15,6 +15,7 @@ export default function Gallery() {
   const [index, setIndex] = useState(null)
   const dialog = useRef(null)
   const returnFocus = useRef(null)
+  const gesture = useRef(null)
 
   function show(number, event) {
     returnFocus.current = event.currentTarget
@@ -24,6 +25,24 @@ export default function Gallery() {
   function move(step) {
     setIndex((current) => (current + step + photographs.length) % photographs.length)
   }
+  function startSwipe(event) {
+    if (!event.isPrimary || event.pointerType === 'mouse') {
+      gesture.current = null
+      return
+    }
+    gesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY }
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+
+  function endSwipe(event) {
+    const start = gesture.current
+    if (start?.id !== event.pointerId) return
+    gesture.current = null
+    const dx = event.clientX - start.x
+    const dy = event.clientY - start.y
+    if (Math.abs(dx) >= 45 && Math.abs(dx) > Math.abs(dy) * 1.3) move(dx < 0 ? 1 : -1)
+  }
+
   useEffect(() => {
     const element = dialog.current
     const close = () => {
@@ -53,7 +72,11 @@ export default function Gallery() {
           if (event.key === 'ArrowRight') move(1)
         }}>
         <button className="gallery-dialog__close" type="button" onClick={() => dialog.current.close()} aria-label="Закрыть">×</button>
-        {index !== null && <img src={imageUrl(index)} alt={photographs[index].description} />}
+        {index !== null && (
+          <img src={imageUrl(index)} alt={photographs[index].description} draggable={false}
+            onPointerDown={startSwipe} onPointerUp={endSwipe}
+            onPointerCancel={() => { gesture.current = null }} />
+        )}
         <div className="gallery-dialog__controls">
           <button type="button" onClick={() => move(-1)} aria-label="Предыдущая фотография">←</button>
           <span aria-live="polite">{index === null ? 0 : index + 1} / {photographs.length}</span>

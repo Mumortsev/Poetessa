@@ -381,8 +381,9 @@ function App() {
   useEffect(() => {
     document.title = poem ? `${poem.title}${poem.sharedTitle ? ` · ${poem.date}` : ''} — Анжела Федоренко`
       : library ? 'Библиотека — География чувств'
-      : about ? 'Между строк — Анжела Федоренко' : 'География чувств — Анжела Федоренко'
-    document.querySelector('link[rel="canonical"]')?.setAttribute('href', new URL(href(about ? HOME : path), location.origin).href)
+      : about ? 'Между строк — Анжела Федоренко' : 'Анжела Федоренко — стихи | География чувств'
+    const canonical = document.querySelector('link[rel="canonical"]')
+    if (canonical?.dataset.siteBase) canonical.href = canonical.dataset.siteBase + (about ? HOME : path)
   }, [poem, path, library, about])
 
   return (
