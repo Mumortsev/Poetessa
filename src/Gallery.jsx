@@ -78,9 +78,9 @@ export default function Gallery() {
             onPointerCancel={() => { gesture.current = null }} />
         )}
         <div className="gallery-dialog__controls">
-          <button type="button" onClick={() => move(-1)} aria-label="Предыдущая фотография">←</button>
+          <button type="button" onClick={() => move(-1)} aria-label="Предыдущая фотография" aria-keyshortcuts="ArrowLeft">←</button>
           <span aria-live="polite">{index === null ? 0 : index + 1} / {photographs.length}</span>
-          <button type="button" onClick={() => move(1)} aria-label="Следующая фотография">→</button>
+          <button type="button" onClick={() => move(1)} aria-label="Следующая фотография" aria-keyshortcuts="ArrowRight">→</button>
         </div>
       </dialog>
     </div>
